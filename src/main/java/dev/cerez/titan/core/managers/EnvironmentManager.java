@@ -1,6 +1,7 @@
 package dev.cerez.titan.core.managers;
 
 import dev.cerez.titan.command.CommandHander;
+import dev.cerez.titan.command.commands.EchoDiscord;
 import dev.cerez.titan.command.commands.ExitCommand;
 import dev.cerez.titan.command.commands.StartCommand;
 import dev.cerez.titan.command.commands.StopCommand;
@@ -75,7 +76,8 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
                 new StopCommand(this),
                 new TriangularCommand(this),
                 new GridCommand(this),
-                new FundingOnTimeCommand(this)
+                new FundingOnTimeCommand(this),
+                new EchoDiscord(this)
         );
 //        connector.fGetFundingRate().values().stream().filter(f -> f.config().interval() == 4).forEach(f -> System.out.println(f.symbol()));
 //        try {
@@ -83,6 +85,7 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
 //        } catch (Exception e) {
 //            Log.exception(e);
 //        }
+        Log.info("Environment initialed name=%s id=%s", name, this.getIdOwner());
         discordConnector = new DiscordConnector(storageManager.saveIfNotExits(DiscordConnector.DiscordConfig.builder().build()));
     }
 

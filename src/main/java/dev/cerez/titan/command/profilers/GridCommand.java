@@ -74,25 +74,28 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
 
         //noinspection unused
         environmentManager.getEventManager().registerListener(new Listener() {
+
+            private final EnvironmentManager.EnvironmentPort port = environmentManager.getPort();
+
             @EventHandler
             public void onClosePosition(ClosePositionEvent event) {
-                environmentManager.getExecutor().execute(gridManager::start);
+                port.executeCommand("start %s;".formatted(gridManager.getId()));
             }
             @EventHandler
             public void onOpenPosition(OpenPositionEvent event) {
-                discordConnector.sendMessage("Posición abierta ya sabes owo");
+                port.executeCommand("ed \"Posición abierta ya sabes owo\";");
             }
             @EventHandler
             public void onCollectBalance(CollectBalanceEvent event) {
-                environmentManager.getExecutor().execute(gridManager::stop);
+                port.executeCommand("stop %s;".formatted(gridManager.getId()));
             }
             @EventHandler
             public void onAbort(AbortEvent event) {
-                environmentManager.getExecutor().execute(gridManager::start);
+                port.executeCommand("start %s;".formatted(gridManager.getId()));
             }
             @EventHandler
             public void onExitWindow(ExitWindowEvent event) {
-                environmentManager.getExecutor().execute(gridManager::start);
+                port.executeCommand("start %s;".formatted(gridManager.getId()));
             }
         });
     }
