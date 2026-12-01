@@ -3,7 +3,7 @@ package dev.cerez.titan.command.profilers;
 import dev.cerez.titan.command.Arguments;
 import dev.cerez.titan.command.BaseCommand;
 import dev.cerez.titan.command.ProfilerSetup;
-import dev.cerez.titan.connector.connectors.BinanceConnector;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.core.event.EventHandler;
 import dev.cerez.titan.core.event.Listener;
 import dev.cerez.titan.core.event.events.manager.funding.time.*;
@@ -30,7 +30,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
     @Override
     public void execute(@NotNull Arguments args) {
         StorageManager storageManager = environmentManager.getStorageManager();
-        BinanceConnector binanceConnector = environmentManager.getConnector();
+        ExchangeConnector connector = environmentManager.getConnector();
         DiscordConnector discordConnector = environmentManager.getDiscordConnector();
 
         GridManager.GridManagerConfig gridConfigDefault = GridManager.GridManagerConfig.builder()
@@ -60,13 +60,13 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
                 .balanceDivision(Map.of("SPY", BigDecimal.ONE))
                 .build();
 
-        BalanceMaxRiskManager balanceMaxRiskManager = new BalanceMaxRiskManager(storageManager.saveConfig(balanceMaxRiskManagerConfigDefault), binanceConnector);
-        GridManager gridManager = new GridManager(storageManager.saveConfig(gridConfigDefault), binanceConnector);
+        BalanceMaxRiskManager balanceMaxRiskManager = new BalanceMaxRiskManager(storageManager.saveConfig(balanceMaxRiskManagerConfigDefault), connector);
+        GridManager gridManager = new GridManager(storageManager.saveConfig(gridConfigDefault), connector);
         gridManager.setBalanceMaxRiskManager(balanceMaxRiskManager);
         gridManager.setName("SPY");
         gridManager.start();
 
-        TimelyFinancingManager fundingOnTimeManager = new TimelyFinancingManager(storageManager.saveConfig(fundingConfigDefault), binanceConnector);
+        TimelyFinancingManager fundingOnTimeManager = new TimelyFinancingManager(storageManager.saveConfig(fundingConfigDefault), connector);
         fundingOnTimeManager.setName("Funding");
 //        fundingOnTimeManager.start();
 

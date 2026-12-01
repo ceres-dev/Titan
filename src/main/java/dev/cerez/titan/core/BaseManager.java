@@ -1,7 +1,7 @@
 package dev.cerez.titan.core;
 
 import dev.cerez.titan.TitanApplication;
-import dev.cerez.titan.connector.Connector;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.core.event.EventManager;
 import dev.cerez.titan.core.managers.EnvironmentManager;
 import dev.cerez.titan.log.Log;
@@ -22,19 +22,19 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
-public abstract class BaseManager<C extends BaseConfig, P extends BasePersistent, O extends Connector> implements Manager<C, P> {
+public abstract class BaseManager<C extends BaseConfig, P extends BasePersistent> implements Manager<C, P> {
 
     protected final Storage<C> configStorage;
     protected final Storage<P> persistenceStorage;
     protected final ScheduledExecutorService executor = Executors.newScheduledThreadPool(6, Utils.getThreadFactory(this));
-    @Getter protected final O connector;
+    @Getter protected final ExchangeConnector connector;
     @Getter protected final UUID id = UUID.randomUUID();
     @Getter @Setter protected String name = id.toString();
     @Getter @Setter(value = AccessLevel.NONE) protected volatile boolean running = false;
     @Getter private final EnvironmentManager environmentManager;
     @Getter @Delegate private final EventManager eventManager;
 
-    protected BaseManager(@NotNull StorageProfiler<C, P> storageProfiler, @NotNull O connector) {
+    protected BaseManager(@NotNull StorageProfiler<C, P> storageProfiler, @NotNull ExchangeConnector connector) {
         this.configStorage = storageProfiler.config();
         this.persistenceStorage = storageProfiler.persistent();
         this.connector = connector;

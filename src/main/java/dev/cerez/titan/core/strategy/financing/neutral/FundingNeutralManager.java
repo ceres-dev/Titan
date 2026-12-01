@@ -1,9 +1,10 @@
 package dev.cerez.titan.core.strategy.financing.neutral;
 
+import dev.cerez.titan.connector.ExchangeConnector;
+import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.StatusManager;
 import dev.cerez.titan.log.Log;
 import dev.cerez.titan.command.InputUser;
-import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.model.SideOrder;
 import dev.cerez.titan.core.BaseConfig;
 import dev.cerez.titan.core.BasePersistent;
@@ -27,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-public final class FundingNeutralManager extends StrategyManager<FundingNeutralManager.FundingManagerConfiguration, FundingNeutralManager.FundingManagerPersistan, BinanceConnector> implements StatusProfiler {
+public final class FundingNeutralManager extends StrategyManager<FundingNeutralManager.FundingManagerConfiguration, FundingNeutralManager.FundingManagerPersistan> implements StatusProfiler {
 
     private final InputUser inputUser = new InputUser();
     private final String baseAsset;
@@ -35,7 +36,7 @@ public final class FundingNeutralManager extends StrategyManager<FundingNeutralM
     private final UUID uuid;
     @Getter private final String symbol;
 
-    public FundingNeutralManager(@NotNull StorageManager storageManager, @NotNull BinanceConnector connector) {
+    public FundingNeutralManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector connector) {
         super(storageManager.getStorageProfiler(FundingManagerConfiguration.class, FundingManagerPersistan.class), connector);
         FundingManagerPersistan persistan = getPersistence();
         this.baseAsset = getConfig().getBaseAsset();

@@ -2,13 +2,14 @@
 package dev.cerez.titan.core.strategy.financing.timely;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dev.cerez.titan.connector.BaseConnector;
+import dev.cerez.titan.connector.BaseExchangeConnector;
+import dev.cerez.titan.connector.ExchangeConnector;
+import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.exchange.ReduceOnlyRejectException;
 import dev.cerez.titan.connector.model.*;
 import dev.cerez.titan.core.StatusManager;
 import dev.cerez.titan.core.event.events.manager.funding.time.*;
 import dev.cerez.titan.log.Log;
-import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.BaseConfig;
 import dev.cerez.titan.core.StrategyManager;
 import dev.cerez.titan.core.PersistentNope;
@@ -33,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 
-public final class TimelyFinancingManager extends StrategyManager<TimelyFinancingManager.FundingManagerConfig, PersistentNope, BinanceConnector> {
+public final class TimelyFinancingManager extends StrategyManager<TimelyFinancingManager.FundingManagerConfig, PersistentNope> {
 
     private final ConcurrentMap<String, SymbolTarget> symbolsPendingForClose = new ConcurrentHashMap<>();
     /** Puente C++ (solo si config.useNative=true y la librería cargó bien). */
@@ -41,7 +42,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
     /** true mientras C++ es quien cierra en la ronda actual (el handler Java se desactiva). */
     private volatile boolean nativeRound;
 
-    public TimelyFinancingManager(@NotNull StorageManager storageManager, @NotNull BinanceConnector connector) {
+    public TimelyFinancingManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector connector) {
         super(storageManager.getStorageProfiler(FundingManagerConfig.class, PersistentNope.class), connector);
     }
 
@@ -333,7 +334,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
 
         private volatile OrderToClosePosition order;
         private volatile BookTick currentBookTick;
-        private volatile BaseConnector.WebSocketSubscribe subscribeBookTick;
+        private volatile BaseExchangeConnector.WebSocketSubscribe subscribeBookTick;
         /** Cantidad y lado de cierre calculados en prepare(): los mismos para abrir y para el cierre nativo. */
         private volatile BigDecimal plannedQuantity;
         private volatile SideOrder plannedSideClose;
@@ -374,7 +375,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
                         target.symbol());
                 order = null;
                 try {
-                    manager.connector.checkWebSockets();
+                    ((BaseExchangeConnector) manager.connector).checkWebSockets();
                 } finally {
                     closePositionCheck();
                 }
@@ -450,7 +451,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
                                 }catch (Exception e) {
                                     Log.exception(e);
                                 }finally {
-                                    manager.connector.checkWebSockets();
+                                    ((BaseExchangeConnector) manager.connector).checkWebSockets();
                                 }
                             }));
             }catch (Exception e){

@@ -1,6 +1,6 @@
 package dev.cerez.titan.core.strategy.triangular;
 
-import dev.cerez.titan.connector.Connector;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.exception.ApiException;
 import dev.cerez.titan.connector.model.SideOrder;
 import dev.cerez.titan.connector.model.Symbol;
@@ -55,7 +55,7 @@ import java.util.concurrent.locks.LockSupport;
 public class ExecutorCycles implements AutoCloseable {
 
     private final @NotNull SearchTriangularEngine engine;
-    private final @NotNull Connector connector;
+    private final @NotNull ExchangeConnector exchangeConnector;
     private final @NotNull ExecutorCyclesConfig config;
     private final @NotNull String preferredAsset;
     private final @NotNull BigDecimal startAmount;
@@ -87,17 +87,17 @@ public class ExecutorCycles implements AutoCloseable {
 
     @SuppressWarnings("this-escape")
     public ExecutorCycles(@NotNull ExecutorCyclesConfig config,
-                          @NotNull Connector connector,
+                          @NotNull ExchangeConnector exchangeConnector,
                           @NotNull SearchTriangularEngine engine) {
         this.config = config;
-        this.connector = connector;
+        this.exchangeConnector = exchangeConnector;
         this.engine = engine;
         // Fuente única de verdad: lo que el engine validó es lo que se ejecuta.
         this.preferredAsset = engine.getConfig().getPreferredStartAsset();
         this.startAmount = BigDecimal.valueOf(engine.getConfig().getDefaultStartAmount());
 
         HashSet<String> tradable = new HashSet<>();
-        for (Symbol s : connector.sGetAllSymbols().values()) {
+        for (Symbol s : exchangeConnector.sGetAllSymbols().values()) {
             if (s.getIsAllowTrading()) tradable.add(s.name());
         }
         this.tradableSymbols = Collections.unmodifiableSet(tradable);
@@ -320,7 +320,7 @@ public class ExecutorCycles implements AutoCloseable {
 
         for (int attempt = 1; attempt <= attempts; attempt++) {
             try {
-                final OrderSpotResult result = connector.sSendOrderToMkt(leg.symbol(), leg.side(), amount, clientId, sell);
+                final OrderSpotResult result = exchangeConnector.sSendOrderToMkt(leg.symbol(), leg.side(), amount, clientId, sell);
                 final BigDecimal received = result.receivedQty();
                 if (received == null || received.signum() <= 0) {
                     // La orden pudo haberse ejecutado: estado desconocido => no se sigue.

@@ -3,7 +3,7 @@ package dev.cerez.titan.command.profilers;
 import dev.cerez.titan.command.Arguments;
 import dev.cerez.titan.command.BaseCommand;
 import dev.cerez.titan.command.ProfilerSetup;
-import dev.cerez.titan.connector.Connector;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.managers.EnvironmentManager;
 import dev.cerez.titan.core.strategy.triangular.TriangularManager;
@@ -45,12 +45,12 @@ public class TriangularCommand extends BaseCommand implements ProfilerSetup {
         Loader loader =                 new Loader();
         StorageManager storageManager = new StorageManagerMemory(Utils.getRootId());
         StorageManagerJsonLocal storageManagerJsonLocal = new StorageManagerJsonLocal(Utils.getRootId());
-        Connector connector =           new BinanceConnector(storageManagerJsonLocal.createSubProfiler("testnetSpot"));
+        ExchangeConnector exchangeConnector =           new BinanceConnector(storageManagerJsonLocal.createSubProfiler("testnetSpot"));
 
-        connector.setTelemetry(telemetry);
-        connector.start();
+        exchangeConnector.setTelemetry(telemetry);
+        exchangeConnector.start();
         storageManager.saveIfNotExits(triangularManagerConfig);
-        TriangularManager manager = new TriangularManager(storageManager, connector);
+        TriangularManager manager = new TriangularManager(storageManager, exchangeConnector);
         manager.setTelemetry(telemetry);
         manager.start();
         loader.printLoader(telemetry);

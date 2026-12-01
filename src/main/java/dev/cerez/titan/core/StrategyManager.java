@@ -1,6 +1,6 @@
 package dev.cerez.titan.core;
 
-import dev.cerez.titan.connector.Connector;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.event.events.manager.ChangeStatusEvent;
 import dev.cerez.titan.core.managers.BalanceMaxRiskManager;
@@ -16,7 +16,7 @@ import java.util.Collections;
 import java.util.LinkedList;
 import java.util.Map;
 
-public abstract class StrategyManager<C  extends BaseConfig, P extends BasePersistent, O extends Connector> extends BaseManager<C, P, O> {
+public abstract class StrategyManager<C  extends BaseConfig, P extends BasePersistent> extends BaseManager<C, P> {
 
 
     @Getter @NotNull private volatile StatusManager status = StatusManager.STOPPED;
@@ -25,7 +25,7 @@ public abstract class StrategyManager<C  extends BaseConfig, P extends BasePersi
     private final Object lock = new Object();
 
     public StrategyManager(@NotNull StorageProfiler<C, P> storageManager,
-                           @NotNull O connector
+                           @NotNull ExchangeConnector connector
     ) {
         super(storageManager, connector);
     }

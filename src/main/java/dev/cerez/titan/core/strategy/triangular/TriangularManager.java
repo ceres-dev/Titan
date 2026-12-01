@@ -1,6 +1,6 @@
 package dev.cerez.titan.core.strategy.triangular;
 
-import dev.cerez.titan.connector.Connector;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.model.AssetRate;
 import dev.cerez.titan.connector.model.BookTickDouble;
 import dev.cerez.titan.connector.model.Symbol;
@@ -26,7 +26,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
 
 
-public final class TriangularManager extends StrategyManager<TriangularManager.TriangularManagerConfiguration, PersistentNope, Connector> implements StatusProfiler {
+public final class TriangularManager extends StrategyManager<TriangularManager.TriangularManagerConfiguration, PersistentNope> implements StatusProfiler {
 
     @Setter @Nullable private SearchTriangularEngine engine;
     @Setter @Nullable private TelemetryCollector telemetry;
@@ -36,8 +36,8 @@ public final class TriangularManager extends StrategyManager<TriangularManager.T
     @Nullable private Consumer<BookTickDouble> streamListener = null;
 
     @SneakyThrows
-    public TriangularManager(@NotNull StorageManager storageManager, @NotNull Connector connector) {
-        super(storageManager.getStorageProfiler(TriangularManagerConfiguration.class, PersistentNope.class), connector);
+    public TriangularManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector exchangeConnector) {
+        super(storageManager.getStorageProfiler(TriangularManagerConfiguration.class, PersistentNope.class), exchangeConnector);
         this.engine = getConfig().getEngine().getConstructor(SearchTriangularEngine.EngineConfiguration.class).newInstance(getConfig());
     }
 

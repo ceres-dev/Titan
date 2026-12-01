@@ -34,7 +34,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-public abstract class BaseConnector implements Connector {
+public abstract class BaseExchangeConnector implements ExchangeConnector {
 
     protected static final int COOLDOWN_MS = 5_000;
 
@@ -51,9 +51,8 @@ public abstract class BaseConnector implements Connector {
     private   final Object streamIncomingLock = new Object();
     private   final StringBuilder streamIncomingMessage = new StringBuilder();
     protected final Map<String, Map<UUID, Consumer<JsonNode>>> consumerStreamsMap = new ConcurrentHashMap<>();
-    @Getter
+
     protected final RateLimit rateLimitFuture = new RateLimit();
-    @Getter
     protected final RateLimit rateLimitSpot = new RateLimit();
 
     protected volatile boolean waitingForPong = false;
@@ -65,7 +64,7 @@ public abstract class BaseConnector implements Connector {
     @Setter
     protected Consumer<BookTickDouble> consumerBookTicker;
 
-    public BaseConnector(@NotNull Provider<ConnectorConfig> config) {
+    public BaseExchangeConnector(@NotNull Provider<ConnectorConfig> config) {
         this.config = config.get();
         cachedSymbols.setProvider(this::sGetAllSymbols);
     }
@@ -349,8 +348,8 @@ public abstract class BaseConnector implements Connector {
 
     protected <T> void splitStream(Collection<T> streams, Consumer<List<T>> consumer){
         List<T> streamsList = new ArrayList<>(streams);
-        for (int i = 0; i < streamsList.size(); i += config.maxStreamsPerSubscribe) {
-            int end = Math.min(i + config.maxStreamsPerSubscribe, streamsList.size());
+        for (int i = 0; i < streamsList.size(); i += config.getMaxStreamsPerSubscribe()) {
+            int end = Math.min(i + config.getMaxStreamsPerSubscribe(), streamsList.size());
             consumer.accept(streamsList.subList(i, end));
             LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(COOLDOWN_MS));
         }
@@ -455,18 +454,6 @@ public abstract class BaseConnector implements Connector {
         public void revoke(){
             revoke.accept(url, id);
         }
-    }
-
-    @Data
-    @SuperBuilder
-    @EqualsAndHashCode(callSuper = true)
-    public static class ConnectorConfig extends BaseConfig {
-        @Builder.Default private int maxStreamsPerSubscribe = 200;
-        @Builder.Default private long cooldownMsPerRequest = 1_000;
-        @Builder.Default private boolean isTestNet = true;
-        @Builder.Default private boolean logsRequest = false;
-        @Builder.Default private String key = "";
-        @Builder.Default private String secret = "";
     }
 
     @Data

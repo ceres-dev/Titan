@@ -1,5 +1,6 @@
 package dev.cerez.titan.core.managers;
 
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.*;
 import dev.cerez.titan.storage.StorageManager;
@@ -14,11 +15,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-public class BalanceMaxRiskManager extends BaseManager<BalanceMaxRiskManager.BalanceMaxRiskManagerConfig, PersistentNope, BinanceConnector> {
+public class BalanceMaxRiskManager extends BaseManager<BalanceMaxRiskManager.BalanceMaxRiskManagerConfig, PersistentNope> {
 
     private final HashMap<String, BigDecimal> balanceRisk = new HashMap<>();
 
-    public BalanceMaxRiskManager(@NotNull StorageManager storageManager, BinanceConnector connector) {
+    public BalanceMaxRiskManager(@NotNull StorageManager storageManager, ExchangeConnector connector) {
         super(storageManager.getStorageProfiler(BalanceMaxRiskManagerConfig.class, PersistentNope.class), connector);
         balanceRisk.putAll(normalize(getConfig().getBalanceDivision()));
     }

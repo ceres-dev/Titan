@@ -1,9 +1,9 @@
 package dev.cerez.titan.core.strategy.financing.neutral;
 
+import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.model.ConvertConfig;
 import dev.cerez.titan.connector.model.FundingRate;
 import dev.cerez.titan.log.Log;
-import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.model.Symbol;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;

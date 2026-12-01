@@ -10,5 +10,5 @@ public enum StrategyLoables {
     GRID(GridManager.class),
     FINANCING(TimelyFinancingManager.class);
 
-    private final Class<? extends StrategyManager<?, ?, ?>> manager;
+    private final Class<? extends StrategyManager<?, ?>> manager;
 }

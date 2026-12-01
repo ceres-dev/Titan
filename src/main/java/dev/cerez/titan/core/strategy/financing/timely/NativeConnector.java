@@ -1,5 +1,6 @@
 package dev.cerez.titan.core.strategy.financing.timely;
 
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -60,7 +61,7 @@ public final class NativeConnector implements AutoCloseable {
 
     // ------------------------------------------------------------------ estado
 
-    private final BinanceConnector connector;
+    private final ExchangeConnector connector;
     private final Method buildQueryString;
     private final Method hmacSha256;
     private final Method uGetWWS;
@@ -76,7 +77,7 @@ public final class NativeConnector implements AutoCloseable {
      * @param cpu       core al que anclar el hilo IO (-1 = sin anclar). Recomendado: un core aislado (isolcpus)
      * @param realtime  intenta SCHED_FIFO (requiere privilegios; si no, se ignora)
      */
-    public NativeConnector(@NotNull BinanceConnector connector, int cpu, boolean realtime) {
+    public NativeConnector(@NotNull ExchangeConnector connector, int cpu, boolean realtime) {
         this.connector = connector;
         try {
             this.buildQueryString = findMethod(connector.getClass(), "buildQueryString", Map.class);

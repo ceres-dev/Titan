@@ -1,6 +1,6 @@
 package dev.cerez.titan.core.strategy.grid;
 
-import dev.cerez.titan.connector.BaseConnector;
+import dev.cerez.titan.connector.BaseExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.utils.Switch;
 import lombok.Getter;
@@ -18,7 +18,7 @@ public class PriceAlarm implements Switch {
     private final BinanceConnector connector;
     private final String symbol;
     private final Set<Alarm> alarms = Collections.synchronizedSet(new HashSet<>());
-    private BaseConnector.WebSocketSubscribe subscribe;
+    private BaseExchangeConnector.WebSocketSubscribe subscribe;
 
     public void addAlarm(boolean forBuy, @NotNull BigDecimal price, @NotNull Runnable runnable) {
         synchronized (alarms) {

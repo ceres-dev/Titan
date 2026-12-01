@@ -2,7 +2,7 @@ package dev.cerez.titan.connector.connectors;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.cerez.titan.connector.BaseConnector;
+import dev.cerez.titan.connector.BaseExchangeConnector;
 import dev.cerez.titan.connector.exception.ApiException;
 import dev.cerez.titan.connector.exception.DefaultApiException;
 import dev.cerez.titan.connector.exception.NotSetApiKeysException;
@@ -11,12 +11,9 @@ import dev.cerez.titan.connector.model.*;
 import dev.cerez.titan.connector.model.order.OrderFuture;
 import dev.cerez.titan.connector.model.order.OrderSpotResult;
 import dev.cerez.titan.connector.model.order.SpotOrder;
-import dev.cerez.titan.core.strategy.grid.model.SidePosition;
 import dev.cerez.titan.log.Log;
 import dev.cerez.titan.storage.StorageManager;
 import dev.cerez.titan.utils.Provider;
-import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -38,7 +35,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-public final class BinanceConnector extends BaseConnector {
+public final class BinanceConnector extends BaseExchangeConnector {
 
     private static final String BASE_SPOT_HTTPS = "https://api.binance.com";
     private static final String BASE_SPOT_HTTPS_TESTNET = "https://testnet.binance.vision";
@@ -57,7 +54,7 @@ public final class BinanceConnector extends BaseConnector {
 
     private static final String BASE_FUTURE_WWS_STREAM = "wss://fstream.binance.com/stream";
     private static final String BASE_FUTURE_WWS_USERDATA = "wss://fstream.binance.com/private/ws/%s";
-
+    private final ConcurrentHashMap<String, Symbol> fCachedSymbols = new ConcurrentHashMap<>();
     private String listenKey = null;
 
     public BinanceConnector(@NotNull StorageManager storageManager) {
@@ -70,7 +67,7 @@ public final class BinanceConnector extends BaseConnector {
 
     public BinanceConnector() {
         super(Provider.from(
-                BaseConnector.ConnectorConfig.builder()
+                BaseExchangeConnector.ConnectorConfig.builder()
                         .maxStreamsPerSubscribe(100)
                         .build()
         ));
@@ -80,6 +77,188 @@ public final class BinanceConnector extends BaseConnector {
     public void invalidateCache(){
         fCachedSymbols.clear();
         super.invalidateCache();
+    }
+
+    @Override
+    protected void internalStart(){
+        initWebSocket(config.isTestNet() ? BASE_SPOT_WWS_TESTNET : BASE_SPOT_WWS);
+        initWebSocket(this.fGetWWStream());
+        initWebSocket(this.fGetWWS());
+        initWebSocket(this.sGetWWS());
+        super.internalStart();
+        if (!config.isTestNet()) fStartUserData();
+        initWebSocket(this.uGetWWS());
+    }
+
+    @Override
+    protected void internalStop(){
+        if (listenKey != null) {
+            fCloseUserData();
+        }
+        super.internalStop();
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    @Override
+    protected @NotNull CompletableFuture<JsonNode> sendSignedWebSocketRequest(
+            @NotNull String url,
+            @NotNull String method,
+            @NotNull Map<String, Object> params
+    ) {
+        if (config.getSecret() == null || config.getKey() == null || config.getSecret().isBlank() || config.getKey().isBlank()) {
+            throw new NotSetApiKeysException("API Key not set");
+        }
+
+        // Parámetros obligatorios para una request firmada
+        params.put("apiKey", config.getKey());
+        params.put("timestamp", System.currentTimeMillis() + deltaClienteToServer);
+
+        /*
+         * Binance requiere que los parámetros utilizados para la firma
+         * estén ordenados alfabéticamente por nombre.
+         */
+        TreeMap<String, Object> signingParams = new TreeMap<>(params);
+        String queryString = buildQueryString(signingParams);
+
+        try {
+            String signature = hmacSha256(queryString, config.getSecret());
+
+            UUID id = UUID.randomUUID();
+            ObjectNode request = mapper.createObjectNode();
+            request.put("id", id.toString());
+            request.put("method", method);
+            ObjectNode requestParams = mapper.createObjectNode();
+
+            for (Map.Entry<String, Object> entry : params.entrySet()) {
+                requestParams.set(
+                        entry.getKey(),
+                        mapper.valueToTree(entry.getValue())
+                );
+            }
+
+            requestParams.put("signature", signature);
+            request.set("params", requestParams);
+
+            if (config.isLogsRequest()) {
+                Log.info("Pr wws=%s", request);
+            }
+
+            sendWebSocket(url, request.toString());
+            CompletableFuture<JsonNode> future = new CompletableFuture<>();
+            webSockets.get(url).getPendingResponse().put(id.toString(), future::complete);
+            return future;
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Override
+    protected @NotNull CompletableFuture<JsonNode> sendPublicWebSocketRequest(
+            @NotNull String url,
+            @NotNull String method,
+            @NotNull Map<String, Object> params
+    ) {
+        UUID id = UUID.randomUUID();
+        ObjectNode request = mapper.createObjectNode();
+        request.put("id", id.toString());
+        request.put("method", method);
+        ObjectNode requestParams = mapper.createObjectNode();
+
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            requestParams.set(
+                    entry.getKey(),
+                    mapper.valueToTree(entry.getValue())
+            );
+        }
+
+        if (!params.isEmpty()) request.set("params", requestParams);
+        if (config.isLogsRequest()) {
+            Log.info("Pu wws=%s", request);
+        }
+
+        sendWebSocket(url, request.toString());
+        CompletableFuture<JsonNode> future = new CompletableFuture<>();
+        webSockets.get(url).getPendingResponse().put(id.toString(), future::complete);
+        return future;
+    }
+
+    @Override
+    protected @NotNull JsonNode sendSignedRequest(
+            @NotNull String baseUrl,
+            @NotNull Method method,
+            @NotNull String endpoint,
+            @NotNull Map<String, Object> params
+    ) {
+        if (config.getSecret() == null || config.getKey() == null || config.getSecret().isBlank() || config.getKey().isBlank()) {
+            throw new NotSetApiKeysException("API Key not set");
+        }
+        params.put("timestamp", System.currentTimeMillis() + deltaClienteToServer);
+        String queryString = buildQueryString(params);
+        try {
+            final String signature = hmacSha256(queryString, config.getSecret());
+            final String finalUrl = baseUrl + endpoint + "?" + queryString + "&signature=" + signature;
+            return sendRequestHttp(method, finalUrl, Map.of("X-MBX-APIKEY", config.getKey()));
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Override
+    protected @NotNull JsonNode sendPublicRequest(
+            @NotNull String baseUrl,
+            @NotNull Method method,
+            @NotNull String endpoint,
+            @NotNull Map<String, Object> params
+    ) {
+        String queryString = buildQueryString(params);
+        String finalUrl = baseUrl + (
+                queryString.isBlank()
+                        ? endpoint
+                        : endpoint + "?" + queryString
+        );
+        if (config.isLogsRequest()) Log.info( "Pu https=%s %s", method, finalUrl);
+        if (telemetry != null) telemetry.addRequestConnector(method, finalUrl);
+        return sendRequestHttp(method, finalUrl, Map.of());
+    }
+
+    @Override
+    protected void checkResponse(@NotNull JsonNode response, @NotNull HttpRequest request) throws ApiException {
+        if (response.has("code")) {
+            int code = response.get("code").asInt();
+            String msg = "Error: Code=%d Message=%s Request=%s Method=%s".formatted(code, response.get("msg").asText(), request.uri().toString(), request.method());
+            if (code != 200) switch (code) {
+                case -2011 -> throw new UnknownOrderException(code, msg, request);
+                case -2019 -> throw new MarginNotSufficienException(code, msg, request);
+                case -2022 -> throw new ReduceOnlyRejectException(code, msg, request);
+                case -5022 -> throw new PostOnlyRejectException(code, msg, request);
+                case -3045 -> throw new SystemNotEnoughAssetException(code, msg, request);
+                default -> throw new ExchangeDefaultApiException(code, msg, request);
+            }
+        }
+    }
+
+    @Override
+    @Contract("_, _, _ -> new")
+    protected synchronized @NotNull WebSocketSubscribe subscribeStream(String url, Consumer<JsonNode> consumer, String stream) {
+        UUID id = UUID.randomUUID();
+        streams.put(id, stream);
+        if (addConsumerStreams(createKey(url, stream), id, consumer))
+            sendWebSocket(url, """
+                    {"method":"SUBSCRIBE","params":["%s"],"id":"%s"}
+                    """.formatted(stream, id.toString().replace("-", "")));
+        return new WebSocketSubscribe(id, url, this::unsubscribeStream);
+    }
+
+    @Override
+    protected synchronized void unsubscribeStream(@NotNull String url, @NotNull UUID id) {
+        String stream = streams.get(id);
+        if (removeConsumerStreams(createKey(url, stream), id))
+            sendWebSocket(url, """
+                    {"method":"UNSUBSCRIBE","params":["%s"],"id":"%s"}
+                    """.formatted(stream, UUID.randomUUID().toString().replace("-", "")));
     }
 
     @SneakyThrows
@@ -139,22 +318,13 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Override
-    protected void internalStart(){
-        initWebSocket(config.isTestNet() ? BASE_SPOT_WWS_TESTNET : BASE_SPOT_WWS);
-        initWebSocket(this.fGetWWStream());
-        initWebSocket(this.fGetWWS());
-        initWebSocket(this.sGetWWS());
-        super.internalStart();
-        if (!config.isTestNet()) fStartUserData();
-        initWebSocket(this.uGetWWS());
+    public @NotNull String sGetHTTPS() {
+        return config.isTestNet() ? BASE_SPOT_HTTPS_TESTNET : BASE_SPOT_HTTPS;
     }
 
     @Override
-    protected void internalStop(){
-        if (listenKey != null) {
-            fCloseUserData();
-        }
-        super.internalStop();
+    public @NotNull String sGetWWS() {
+        return config.isTestNet() ? BASE_SPOT_WWS_STREAM_TESTNET : BASE_SPOT_WWS_STREAM;
     }
 
     @SuppressWarnings("DuplicatedCode")
@@ -300,6 +470,7 @@ public final class BinanceConnector extends BaseConnector {
                 receivedQty.max(BigDecimal.ZERO)
         );
     }
+
     @Override
     public @NotNull Long getTimeSever() {
         return sendPublicRequest(Method.GET, "/api/v3/time").get("serverTime").asLong();
@@ -330,55 +501,6 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Override
-    public @NotNull String sGetHTTPS() {
-        return config.isTestNet() ? BASE_SPOT_HTTPS_TESTNET : BASE_SPOT_HTTPS;
-    }
-
-    @Override
-    public @NotNull String sGetWWS() {
-        return config.isTestNet() ? BASE_SPOT_WWS_STREAM_TESTNET : BASE_SPOT_WWS_STREAM;
-    }
-
-    @Override
-    protected void checkResponse(@NotNull JsonNode response, @NotNull HttpRequest request) throws ApiException {
-        if (response.has("code")) {
-            int code = response.get("code").asInt();
-            String msg = "Error: Code=%d Message=%s Request=%s Method=%s".formatted(code, response.get("msg").asText(), request.uri().toString(), request.method());
-            if (code != 200) switch (code) {
-                case -2011 -> throw new UnknownOrderException(code, msg, request);
-                case -2019 -> throw new MarginNotSufficienException(code, msg, request);
-                case -2022 -> throw new ReduceOnlyRejectException(code, msg, request);
-                case -5022 -> throw new PostOnlyRejectException(code, msg, request);
-                case -3045 -> throw new SystemNotEnoughAssetException(code, msg, request);
-                default -> throw new ExchangeDefaultApiException(code, msg, request);
-            }
-        }
-    }
-
-    @Override
-    @Contract("_, _, _ -> new")
-    protected synchronized @NotNull WebSocketSubscribe subscribeStream(String url, Consumer<JsonNode> consumer, String stream) {
-        UUID id = UUID.randomUUID();
-        streams.put(id, stream);
-        if (addConsumerStreams(createKey(url, stream), id, consumer))
-            sendWebSocket(url, """
-                    {"method":"SUBSCRIBE","params":["%s"],"id":"%s"}
-                    """.formatted(stream, id.toString().replace("-", "")));
-        return new WebSocketSubscribe(id, url, this::unsubscribeStream);
-    }
-
-    @Override
-    protected synchronized void unsubscribeStream(@NotNull String url, @NotNull UUID id) {
-        String stream = streams.get(id);
-        if (removeConsumerStreams(createKey(url, stream), id))
-            sendWebSocket(url, """
-                    {"method":"UNSUBSCRIBE","params":["%s"],"id":"%s"}
-                    """.formatted(stream, UUID.randomUUID().toString().replace("-", "")));
-    }
-
-    /////////////////////////////////////////////////////////
-    /////////////////////////////////////////////////////////
-
     public void wTransfer(@Nullable String symbol, @NotNull Transfer transfer, @NotNull String asset, @NotNull BigDecimal amount) {
         Map<String, Object> params0 = new HashMap<>();
         params0.put("asset", asset.toUpperCase(Locale.US));
@@ -415,24 +537,28 @@ public final class BinanceConnector extends BaseConnector {
 //        }
     }
 
-    @Getter
-    @RequiredArgsConstructor
-    public enum Transfer {
-        SPOT_TO_FUTURE("MAIN_UMFUTURE"),
-        FUTURE_TO_SPOT("UMFUTURE_MAIN"),
-        SPOT_TO_MARGIN("MAIN_MARGIN"),
-        MARGIN_TO_SPOT("MARGIN_MAIN"),
-        MARGIN_TO_ISOLATED("MARGIN_ISOLATEDMARGIN"),
-        ISOLATED_TO_MARGIN("ISOLATEDMARGIN_MARGIN");
-        private final String method;
-    }
-
+    @Override
     public BigDecimal sGetPrice(@NotNull String symbol) {
         HashMap<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
         return new BigDecimal(sendPublicRequest(Method.GET, "/api/v3/ticker/price", params).get("price").textValue());
     }
 
+    @NotNull
+    @Override
+    @Contract(pure = true)
+    public String fGetHTTPS() {
+        return config.isTestNet() ? BinanceConnector.BASE_FUTURE_HTTPS_TESTNET : BinanceConnector.BASE_FUTURE_HTTPS;
+    }
+
+    @NotNull
+    @Override
+    @Contract(pure = true)
+    public String fGetWWS() {
+        return config.isTestNet() ? BinanceConnector.BASE_FUTURE_WWS_TESTNET : BinanceConnector.BASE_FUTURE_WWS;
+    }
+
+    @Override
     public @Nullable SpotOrder sGetOrder(@NotNull String symbol, @NotNull String nameOrder) {
         HashMap<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -457,6 +583,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_ -> new")
+    @Override
     public @NotNull BookTick sGetBookTick(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -468,12 +595,19 @@ public final class BinanceConnector extends BaseConnector {
         return new BookTick(symbol.toUpperCase(Locale.US), bidPrice, BigDecimal.ZERO, askPrice, BigDecimal.ZERO);
     }
 
+    @Override
+    public @NotNull BaseExchangeConnector.RateLimit sGetRateLimit() {
+        return rateLimitSpot;
+    }
+
+    @Override
     public long sPing(){
         long start = System.nanoTime();
         sendPublicRequest(Method.GET, "/api/v3/ping");
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
     }
 
+    @Override
     public long wsPing(){
         long start = System.nanoTime();
         sendPublicWebSocketRequest(BASE_SPOT_WWS, "ping").join();
@@ -481,7 +615,8 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_, _ -> new")
-    public @NotNull BaseConnector.WebSocketSubscribe wsSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol){
+    @Override
+    public @NotNull BaseExchangeConnector.WebSocketSubscribe wsSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol){
         String stream = symbol.toLowerCase(Locale.US) + "@bookTicker";
         return subscribeStream(sGetWWS(), (payload) -> {
             String[] split = payload.toString().split("\"");
@@ -489,6 +624,7 @@ public final class BinanceConnector extends BaseConnector {
         }, stream);
     }
 
+    @Override
     public void wsUnsubscribeBookTicker(@NotNull UUID id) {
         String stream = streams.get(id);
         if (removeConsumerStreams(createKey(sGetWWS(), stream), id))
@@ -497,22 +633,17 @@ public final class BinanceConnector extends BaseConnector {
                     """.formatted(stream, UUID.randomUUID().toString().replace("-", "")));
     }
 
-    private @NotNull String fGetHTTPS(){
-        return config.isTestNet() ? BASE_FUTURE_HTTPS_TESTNET : BASE_FUTURE_HTTPS;
-    }
-
+    @Override
     public @NotNull String fGetWWStream(){
         return BASE_FUTURE_WWS_STREAM;
     }
 
-    private @NotNull String fGetWWS() {
-        return config.isTestNet() ? BASE_FUTURE_WWS_TESTNET : BASE_FUTURE_WWS;
-    }
-
+    @Override
     public @NotNull String uGetWWS(){
         return BASE_FUTURE_WWS_USERDATA.formatted(listenKey);
     }
 
+    @Override
     public @NotNull Map<String, BigDecimal> fGetBalanceAvailable() {
         JsonNode raw = sendSignedRequest(fGetHTTPS(), Method.GET, "/fapi/v3/balance");
         Map<String, BigDecimal> result = new HashMap<>();
@@ -523,6 +654,7 @@ public final class BinanceConnector extends BaseConnector {
         return result;
     }
 
+    @Override
     public @NotNull Map<String, BigDecimal> fGetBalanceValued() {
         JsonNode raw = sendSignedRequest(fGetHTTPS(), Method.GET, "/fapi/v3/balance");
         Map<String, BigDecimal> result = new HashMap<>();
@@ -533,6 +665,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract(pure = true)
+    @Override
     public @NotNull BalanceFuture fGetBalance() {
         JsonNode raw = sendSignedRequest(fGetHTTPS(), Method.GET, "/fapi/v3/balance");
         Map<String, BigDecimal> valued = new HashMap<>();
@@ -545,6 +678,7 @@ public final class BinanceConnector extends BaseConnector {
         return new BalanceFuture(Map.copyOf(available), Map.copyOf(valued));
     }
 
+    @Override
     public @NotNull @Unmodifiable Map<String, BigDecimal> fGetUnPNL() {
         JsonNode raw = sendSignedRequest(fGetHTTPS(), Method.GET, "/fapi/v3/balance");
         Map<String, BigDecimal> result = new HashMap<>();
@@ -554,6 +688,7 @@ public final class BinanceConnector extends BaseConnector {
         return result;
     }
 
+    @Override
     public void fSendOrderToMkt(@NotNull String symbol, @NotNull SideOrder sideOrder, BigDecimal amountBase, @Nullable String nameOrder, boolean reduceOnly) throws ReduceOnlyRejectException {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -566,6 +701,7 @@ public final class BinanceConnector extends BaseConnector {
         sendSignedRequest(fGetHTTPS(), Method.POST, "/fapi/v1/order", params);
     }
 
+    @Override
     public void fSendOrderToLimit(@NotNull String symbol,
                                   @NotNull SideOrder sideOrder, @NotNull BigDecimal amountBase,
                                   @Nullable String nameOrder,
@@ -586,12 +722,14 @@ public final class BinanceConnector extends BaseConnector {
         sendSignedRequest(fGetHTTPS(), Method.POST, "/fapi/v1/order", params);
     }
 
+    @Override
     public void fCancelOrderAll(@NotNull String symbol) {
         HashMap<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
         sendSignedRequest(fGetHTTPS(), Method.DELETE, "/fapi/v1/allOpenOrders", params);
     }
 
+    @Override
     public void fCancelOrder(@NotNull String symbol, @NotNull String nameOrder) throws UnknownOrderException {
         HashMap<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -599,6 +737,7 @@ public final class BinanceConnector extends BaseConnector {
         sendSignedRequest(fGetHTTPS(), Method.DELETE, "/fapi/v1/order", params);
     }
 
+    @Override
     public @Nullable BinanceConnector.FuturePosition fGetPosition(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -620,6 +759,7 @@ public final class BinanceConnector extends BaseConnector {
         return null;
     }
 
+    @Override
     public @NotNull List<BinanceConnector.FuturePosition> fGetPositions() {
         List<BinanceConnector.FuturePosition> result = new ArrayList<>();
         JsonNode raw = sendSignedRequest(fGetHTTPS(), Method.GET, "/fapi/v3/positionRisk");
@@ -637,9 +777,8 @@ public final class BinanceConnector extends BaseConnector {
         return result;
     }
 
-    private final ConcurrentHashMap<String, Symbol> fCachedSymbols = new ConcurrentHashMap<>();
-
     @SuppressWarnings("DuplicatedCode")
+    @Override
     public @NotNull @Unmodifiable Map<String, Symbol> fGetAllSymbols() {
         if (!fCachedSymbols.isEmpty()){
             return Map.copyOf(fCachedSymbols);
@@ -692,6 +831,7 @@ public final class BinanceConnector extends BaseConnector {
         return Map.copyOf(symbols);
     }
 
+    @Override
     public @NotNull List<OrderFuture> fGetAllOrder(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -713,12 +853,14 @@ public final class BinanceConnector extends BaseConnector {
         return orders;
     }
 
+    @Override
     public long fPing(){
         long start = System.nanoTime();
         sendPublicRequest(fGetHTTPS(), Method.GET, "/fapi/v1/ping");
         return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
     }
 
+    @Override
     public void fSetLeverage(@NotNull String symbol, int leverage) {
         Map<String, Object> params = new HashMap<>();
         params.put("leverage", leverage);
@@ -727,6 +869,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_ -> new")
+    @Override
     public @NotNull BigDecimal fGetPrice(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -734,6 +877,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_, _ -> new")
+    @Override
     public @NotNull Volume fGetVolumen(@NotNull String symbol, @NotNull TimeUnitMarket timeUnit) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -749,6 +893,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_, _, _ -> new")
+    @Override
     public @NotNull List<Candle> fGetCandles(@NotNull String symbol, int limit, @NotNull TimeUnitMarket timeUnit) {
         Map<String, Object> params = new HashMap<>();
         params.put("pair", symbol.toUpperCase(Locale.US));
@@ -779,8 +924,8 @@ public final class BinanceConnector extends BaseConnector {
         return candles;
     }
 
-
     @Contract(" -> new")
+    @Override
     public @NotNull Map<String, BigDecimal> fGetAllPrices() {
         JsonNode raw = sendPublicRequest(fGetHTTPS(), Method.GET, "/fapi/v1/premiumIndex");
         HashMap<String, BigDecimal> priceMap = new HashMap<>();
@@ -790,7 +935,13 @@ public final class BinanceConnector extends BaseConnector {
         return priceMap;
     }
 
+    @Override
+    public @NotNull BaseExchangeConnector.RateLimit fGetRateLimit() {
+        return rateLimitFuture;
+    }
+
     @Contract("_ -> new")
+    @Override
     public @NotNull BookTick fGetBookTick(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -806,6 +957,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_, _ -> new")
+    @Override
     public @NotNull BookTickMultyLayer fGetBookTick(@NotNull String symbol, int layer) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -845,7 +997,7 @@ public final class BinanceConnector extends BaseConnector {
         return new BookTickMultyLayer(symbol.toUpperCase(Locale.US), bids, asks);
     }
 
-
+    @Override
     public @NotNull Map<String, FundingRate> fGetFundingRate(){
         JsonNode raw0 = sendPublicRequest(fGetHTTPS(), Method.GET, "/fapi/v1/fundingInfo");
         Map<String, FundingConfig> result0 = new HashMap<>();
@@ -876,6 +1028,7 @@ public final class BinanceConnector extends BaseConnector {
         return result1;
     }
 
+    @Override
     public @NotNull List<Transaction> fGetTransaction(long start, long end){
         Map<String, Object> params = new HashMap<>();
         params.put("startTime", start);
@@ -895,6 +1048,7 @@ public final class BinanceConnector extends BaseConnector {
         return transactions;
     }
 
+    @Override
     public @NotNull Map<String, BigDecimal> fGetAllFundingRateHistory(){
         var mapAllSymbols = fGetAllSymbols();
         HashMap<String, BigDecimal> resultAllSymbols = new HashMap<>();
@@ -907,6 +1061,7 @@ public final class BinanceConnector extends BaseConnector {
         return resultAllSymbols;
     }
 
+    @Override
     public @NotNull Map<String, BigDecimal> fGetAllFundingRateCurrent(){
         HashMap<String, BigDecimal> resultAllSymbols = new HashMap<>();
         JsonNode raw = sendPublicRequest(fGetHTTPS(), Method.GET, "/fapi/v1/premiumIndex");
@@ -916,6 +1071,7 @@ public final class BinanceConnector extends BaseConnector {
         return resultAllSymbols;
     }
 
+    @Override
     public void fStartUserData(){
         listenKey = sendSignedRequest(fGetHTTPS(), Method.POST, "/fapi/v1/listenKey").get("listenKey").asText();
         executor.execute(() -> {
@@ -926,17 +1082,20 @@ public final class BinanceConnector extends BaseConnector {
         });
     }
 
+    @Override
     public void fKeepLiveUserData(){
         sendSignedRequest(fGetHTTPS(), Method.PUT, "/fapi/v1/listenKey");
     }
 
+    @Override
     public void fCloseUserData(){
         this.listenKey = null;
         sendSignedRequest(fGetHTTPS(), Method.DELETE, "/fapi/v1/listenKey");
     }
 
     @Contract("_, _ -> new")
-    public @NotNull BaseConnector.WebSocketSubscribe wfSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol) {
+    @Override
+    public @NotNull BaseExchangeConnector.WebSocketSubscribe wfSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol) {
         String stream = symbol.toLowerCase(Locale.US) + "@bookTicker";
         return subscribeStream(fGetWWStream(), (payload -> {
             String[] split = payload.toString().split("\"");
@@ -945,7 +1104,8 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_, _, _ -> new")
-    public @NotNull BaseConnector.WebSocketSubscribe wfSubscribeCandle(@NotNull Consumer<Candle> consumer, @NotNull String symbol, @NotNull TimeUnitMarket timeUnitMarket) {
+    @Override
+    public @NotNull BaseExchangeConnector.WebSocketSubscribe wfSubscribeCandle(@NotNull Consumer<Candle> consumer, @NotNull String symbol, @NotNull TimeUnitMarket timeUnitMarket) {
         String stream = symbol.toLowerCase(Locale.US) + "@kline_" + timeUnitMarket.getShortName();
         return subscribeStream(fGetWWStream(), (payload -> {
             JsonNode data = payload.get("k");
@@ -969,6 +1129,7 @@ public final class BinanceConnector extends BaseConnector {
         }), stream);
     }
 
+    @Override
     public @NotNull CompletableFuture<JsonNode> wfSendOrderToMkt(@NotNull String symbol, @NotNull SideOrder sideOrder, BigDecimal amountBase, @Nullable String nameOrder, boolean reduceOnly) throws ReduceOnlyRejectException {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toLowerCase(Locale.US));
@@ -980,7 +1141,8 @@ public final class BinanceConnector extends BaseConnector {
         return sendSignedWebSocketRequest(fGetWWS(), "order.place", params);
     }
 
-    public @NotNull BaseConnector.WebSocketSubscribe wuSubscribeEventOrderTradeUpdate(Consumer<OrderUpdate> consumer){
+    @Override
+    public @NotNull BaseExchangeConnector.WebSocketSubscribe wuSubscribeEventOrderTradeUpdate(Consumer<OrderUpdate> consumer){
         String type = "ORDER_TRADE_UPDATE";
         UUID id = UUID.randomUUID();
         addConsumerStreams(uGetWWS(), id, (payload) -> {
@@ -996,7 +1158,8 @@ public final class BinanceConnector extends BaseConnector {
         return new WebSocketSubscribe(id, uGetWWS(), this::removeConsumerStreams);
     }
 
-    public @NotNull BaseConnector.WebSocketSubscribe wuCreateEventAccountUpdate(Consumer<JsonNode> consumer){
+    @Override
+    public @NotNull BaseExchangeConnector.WebSocketSubscribe wuCreateEventAccountUpdate(Consumer<JsonNode> consumer){
         String type = "ACCOUNT_UPDATE";
         UUID id = UUID.randomUUID();
         addConsumerStreams(uGetWWS(), id, (payload) -> {
@@ -1007,6 +1170,7 @@ public final class BinanceConnector extends BaseConnector {
         return new WebSocketSubscribe(id, uGetWWS(), this::removeConsumerStreams);
     }
 
+    @Override
     public boolean cPossibleConvert(@NotNull String fromAsset, @NotNull String toAsset) {
         Map<String, Object> params = new HashMap<>();
         params.put("fromAsset", fromAsset);
@@ -1015,6 +1179,7 @@ public final class BinanceConnector extends BaseConnector {
         return !node.isEmpty();
     }
 
+    @Override
     public @Nullable ConvertConfig cGetMinMaxConvert(@NotNull String fromAsset, @NotNull String toAsset) {
         Map<String, Object> params = new HashMap<>();
         params.put("fromAsset", fromAsset);
@@ -1032,6 +1197,7 @@ public final class BinanceConnector extends BaseConnector {
         return null;
     }
 
+    @Override
     public void cConvert(@NotNull String fromAsset, @NotNull String toAsset, BigDecimal amount, boolean fromAmount) {
         Map<String, Object> paramsRequest = new HashMap<>();
         paramsRequest.put("fromAsset", fromAsset);
@@ -1048,6 +1214,7 @@ public final class BinanceConnector extends BaseConnector {
         sendSignedRequest(Method.POST, "/sapi/v1/convert/acceptQuote", paramsAccept);
     }
 
+    @Override
     public BigDecimal mGetInterest(@NotNull String asset) {
         Map<String, Object> params = new HashMap<>();
         params.put("assets", asset.toUpperCase(Locale.US));
@@ -1061,6 +1228,7 @@ public final class BinanceConnector extends BaseConnector {
         return BigDecimal.ZERO;
     }
 
+    @Override
     public void mSetEnableInsolated(@NotNull String symbol, boolean enable) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -1071,6 +1239,7 @@ public final class BinanceConnector extends BaseConnector {
         }
     }
 
+    @Override
     public boolean mIsEnableInsolated(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbols", symbol.toUpperCase(Locale.US));
@@ -1083,6 +1252,7 @@ public final class BinanceConnector extends BaseConnector {
         return false;
     }
 
+    @Override
     public boolean mIsAllowInsolated(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbols", symbol.toUpperCase(Locale.US));
@@ -1095,6 +1265,7 @@ public final class BinanceConnector extends BaseConnector {
         return false;
     }
 
+    @Override
     public BigDecimal mGetMaxLimitBorrowable(@Nullable String symbol, @NotNull String asset) {
         Map<String, Object> params = new HashMap<>();
         if (symbol != null) params.put("isolatedSymbol", symbol.toUpperCase(Locale.US));
@@ -1115,6 +1286,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_, _ -> new")
+    @Override
     public @NotNull BigDecimal mGetMaxAmountBorrowable(@Nullable String symbol, @NotNull String asset) throws SystemNotEnoughAssetException {
         Map<String, Object> params = new HashMap<>();
         if (symbol != null) params.put("isolatedSymbol", symbol.toUpperCase(Locale.US));
@@ -1123,7 +1295,7 @@ public final class BinanceConnector extends BaseConnector {
         return new BigDecimal(node.get("amount").asText());
     }
 
-
+    @Override
     public BigDecimal mGetBorrowed(@NotNull String symbol) {
         JsonNode raw = sendSignedRequest(Method.GET, "/sapi/v1/margin/isolated/account");
         for (JsonNode node : raw) {
@@ -1135,6 +1307,7 @@ public final class BinanceConnector extends BaseConnector {
         return BigDecimal.ZERO;
     }
 
+    @Override
     public void mBorrow(@NotNull String symbol, @NotNull String asset, @NotNull BigDecimal amount) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -1146,6 +1319,7 @@ public final class BinanceConnector extends BaseConnector {
     }
 
     @Contract("_ -> new")
+    @Override
     public @NotNull BalanceInsolated miGetBalance(@NotNull String symbol) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbols", symbol.toUpperCase(Locale.US));
@@ -1173,6 +1347,7 @@ public final class BinanceConnector extends BaseConnector {
         throw new NullPointerException("No such borrowed asset");
     }
 
+    @Override
     public @NotNull AssetMargin mcGetBalance(@NotNull String asset) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", asset.toUpperCase(Locale.US));
@@ -1191,6 +1366,7 @@ public final class BinanceConnector extends BaseConnector {
         return new AssetMargin(asset, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
+    @Override
     public void mSendOrderToMkt(@NotNull String symbol, @NotNull SideOrder sideOrder, BigDecimal amount, @NotNull String nameOrder, boolean amountInBaseAsset) {
         Map<String, Object> params = new HashMap<>();
         params.put("symbol", symbol.toUpperCase(Locale.US));
@@ -1207,6 +1383,7 @@ public final class BinanceConnector extends BaseConnector {
         sendSignedRequest(Method.POST, "/sapi/v1/margin/order", params);
     }
 
+    @Override
     public void mRepay(@NotNull String symbol, @NotNull String asset, BigDecimal amount) {
         Map<String, Object> params = new HashMap<>();
 
@@ -1221,132 +1398,6 @@ public final class BinanceConnector extends BaseConnector {
                 "/sapi/v1/margin/borrow-repay",
                 params
         );
-    }
-
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    @Override
-    protected @NotNull CompletableFuture<JsonNode> sendSignedWebSocketRequest(
-            @NotNull String url,
-            @NotNull String method,
-            @NotNull Map<String, Object> params
-    ) {
-        if (config.getSecret() == null || config.getKey() == null || config.getSecret().isBlank() || config.getKey().isBlank()) {
-            throw new NotSetApiKeysException("API Key not set");
-        }
-
-        // Parámetros obligatorios para una request firmada
-        params.put("apiKey", config.getKey());
-        params.put("timestamp", System.currentTimeMillis() + deltaClienteToServer);
-
-        /*
-         * Binance requiere que los parámetros utilizados para la firma
-         * estén ordenados alfabéticamente por nombre.
-         */
-        TreeMap<String, Object> signingParams = new TreeMap<>(params);
-        String queryString = buildQueryString(signingParams);
-
-        try {
-            String signature = hmacSha256(queryString, config.getSecret());
-
-            UUID id = UUID.randomUUID();
-            ObjectNode request = mapper.createObjectNode();
-            request.put("id", id.toString());
-            request.put("method", method);
-            ObjectNode requestParams = mapper.createObjectNode();
-
-            for (Map.Entry<String, Object> entry : params.entrySet()) {
-                requestParams.set(
-                        entry.getKey(),
-                        mapper.valueToTree(entry.getValue())
-                );
-            }
-
-            requestParams.put("signature", signature);
-            request.set("params", requestParams);
-
-            if (config.isLogsRequest()) {
-                Log.info("Pr wws=%s", request);
-            }
-
-            sendWebSocket(url, request.toString());
-            CompletableFuture<JsonNode> future = new CompletableFuture<>();
-            webSockets.get(url).getPendingResponse().put(id.toString(), future::complete);
-            return future;
-        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    @Override
-    protected @NotNull CompletableFuture<JsonNode> sendPublicWebSocketRequest(
-            @NotNull String url,
-            @NotNull String method,
-            @NotNull Map<String, Object> params
-    ) {
-        UUID id = UUID.randomUUID();
-        ObjectNode request = mapper.createObjectNode();
-        request.put("id", id.toString());
-        request.put("method", method);
-        ObjectNode requestParams = mapper.createObjectNode();
-
-        for (Map.Entry<String, Object> entry : params.entrySet()) {
-            requestParams.set(
-                    entry.getKey(),
-                    mapper.valueToTree(entry.getValue())
-            );
-        }
-
-        if (!params.isEmpty()) request.set("params", requestParams);
-        if (config.isLogsRequest()) {
-            Log.info("Pu wws=%s", request);
-        }
-
-        sendWebSocket(url, request.toString());
-        CompletableFuture<JsonNode> future = new CompletableFuture<>();
-        webSockets.get(url).getPendingResponse().put(id.toString(), future::complete);
-        return future;
-    }
-
-    @Override
-    protected @NotNull JsonNode sendPublicRequest(
-            @NotNull String baseUrl,
-            @NotNull Method method,
-            @NotNull String endpoint,
-            @NotNull Map<String, Object> params
-    ) {
-        String queryString = buildQueryString(params);
-        String finalUrl = baseUrl + (
-                queryString.isBlank()
-                        ? endpoint
-                        : endpoint + "?" + queryString
-        );
-        if (config.isLogsRequest()) Log.info( "Pu https=%s %s", method, finalUrl);
-        if (telemetry != null) telemetry.addRequestConnector(method, finalUrl);
-        return sendRequestHttp(method, finalUrl, Map.of());
-    }
-
-    @Override
-    protected @NotNull JsonNode sendSignedRequest(
-            @NotNull String baseUrl,
-            @NotNull Method method,
-            @NotNull String endpoint,
-            @NotNull Map<String, Object> params
-    ) {
-        if (config.getSecret() == null || config.getKey() == null || config.getSecret().isBlank() || config.getKey().isBlank()) {
-            throw new NotSetApiKeysException("API Key not set");
-        }
-        params.put("timestamp", System.currentTimeMillis() + deltaClienteToServer);
-        String queryString = buildQueryString(params);
-        try {
-            final String signature = hmacSha256(queryString, config.getSecret());
-            final String finalUrl = baseUrl + endpoint + "?" + queryString + "&signature=" + signature;
-            return sendRequestHttp(method, finalUrl, Map.of("X-MBX-APIKEY", config.getKey()));
-        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
-            throw new RuntimeException(e);
-        }
     }
 
     private @NotNull JsonNode sendRequestHttp(@NotNull Method method, @NotNull String requestString, @NotNull Map<String, String> header) {
@@ -1381,69 +1432,5 @@ public final class BinanceConnector extends BaseConnector {
         if (url.startsWith(sGetHTTPS())) {
             response.headers().firstValueAsLong("X-MBX-USED-WEIGHT-1M").ifPresent(rateLimitSpot::setUse);
         }
-    }
-
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-    public record OrderUpdate(String name, String symbol, SideOrder sideOrder, StatusOrder statusOrder) {}
-
-    public record FuturePosition(@NotNull String symbol, @NotNull BigDecimal quantity, @NotNull BigDecimal entryPriceAvg, @NotNull BigDecimal pnlUnrealize) {
-        @Contract(pure = true)
-        public @NotNull SidePosition sidePosition() {
-            if (quantity.signum() == 1) return SidePosition.LONG;
-            else return SidePosition.SHORT;
-        }
-    }
-
-    public record AssetMargin(String asset, BigDecimal free, BigDecimal borrowed, BigDecimal interest) {
-        @Contract(pure = true)
-        public @NotNull BigDecimal totalRepay(){
-            return borrowed.add(interest);
-        }
-    }
-
-    public record BalanceInsolated(AssetMargin base, AssetMargin quote) {
-        @Contract(pure = true)
-        public @NotNull String symbol() {
-            return base.asset + quote.asset;
-        }
-
-        public AssetMargin asset(String asset) {
-            if (base.asset.equals(asset)) {
-                return base;
-            }else return quote;
-        }
-    }
-
-    public record BalanceFuture(@NotNull @Unmodifiable Map<String, BigDecimal> available, @NotNull @Unmodifiable Map<String, BigDecimal> valued) {}
-
-    public record Transaction(@NotNull String symbol, @NotNull IncomeType incomeType, BigDecimal amount, String asset, long date) {}
-
-    public enum IncomeType{
-        TRANSFER,
-        WELCOME_BONUS,
-        REALIZED_PNL,
-        FUNDING_FEE,
-        COMMISSION,
-        INSURANCE_CLEAR,
-        REFERRAL_KICKBACK,
-        COMMISSION_REBATE,
-        API_REBATE,
-        CONTEST_REWARD,
-        CROSS_COLLATERAL_TRANSFER,
-        OPTIONS_PREMIUM_FEE,
-        OPTIONS_SETTLE_PROFIT,
-        INTERNAL_TRANSFER,
-        AUTO_EXCHANGE,
-        DELIVERED_SETTELMENT,
-        COIN_SWAP_DEPOSIT,
-        COIN_SWAP_WITHDRAW,
-        POSITION_LIMIT_INCREASE_FEE,
-        STRATEGY_UMFUTURES_TRANSFER,
-        FEE_RETURN,
-        BFUSD_REWARD,
-        SPECIAL_FUNDING_FEE
     }
 }

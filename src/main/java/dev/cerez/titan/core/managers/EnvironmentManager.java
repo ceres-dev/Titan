@@ -8,7 +8,7 @@ import dev.cerez.titan.command.commands.StopCommand;
 import dev.cerez.titan.command.profilers.FundingOnTimeCommand;
 import dev.cerez.titan.command.profilers.GridCommand;
 import dev.cerez.titan.command.profilers.TriangularCommand;
-import dev.cerez.titan.connector.BaseConnector;
+import dev.cerez.titan.connector.BaseExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.model.FundingRate;
 import dev.cerez.titan.connector.model.Symbol;
@@ -39,7 +39,7 @@ import java.util.function.Function;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
-public final class EnvironmentManager extends StrategyManager<ConfigNope, PersistentNope, BinanceConnector> implements Ownership, NoAutoRegister {
+public final class EnvironmentManager extends StrategyManager<ConfigNope, PersistentNope> implements Ownership, NoAutoRegister {
 
     @NotNull
     private final UUID idOwner;
@@ -94,7 +94,7 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
         StorageManager storageManager = new StorageManagerJsonLocal(idUser);
         BinanceConnector binanceConnector = new BinanceConnector(
                 storageManager.loadOrSaveDefault(
-                        BaseConnector.ConnectorConfig.builder()
+                        BaseExchangeConnector.ConnectorConfig.builder()
                                 .maxStreamsPerSubscribe(100)
                                 .build()
                 )
@@ -164,7 +164,7 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
         }
 
         public @NotNull List<Strategy> getStrategy() {
-            return managerMap.values().stream().filter(m -> m instanceof StrategyManager<?,?,?>).map(m -> (StrategyManager<?,?,?>) m).map(m -> new Strategy(m.getId(), m.getName(), m.getClass().getSimpleName(), m.getStatus())).toList();
+            return managerMap.values().stream().filter(m -> m instanceof StrategyManager<?,?>).map(m -> (StrategyManager<?,?>) m).map(m -> new Strategy(m.getId(), m.getName(), m.getClass().getSimpleName(), m.getStatus())).toList();
         }
 
         public Time getTime(){
@@ -237,7 +237,7 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
             long totalMemory = runtime.totalMemory();
             long freeMemory = runtime.freeMemory();
             long usedMemory = totalMemory - freeMemory;
-            BaseConnector.RateLimit rateLimit = connector.getRateLimitFuture();
+            BaseExchangeConnector.RateLimit rateLimit = connector.fGetRateLimit();
             return new Telemetry(
                     new Telemetry.Connector(
                             snapshot.getRequestLastHour(),

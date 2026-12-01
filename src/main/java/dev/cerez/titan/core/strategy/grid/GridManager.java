@@ -1,5 +1,6 @@
 package dev.cerez.titan.core.strategy.grid;
 
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.exchange.MarginNotSufficienException;
 import dev.cerez.titan.connector.exception.exchange.PostOnlyRejectException;
@@ -45,7 +46,7 @@ import java.util.function.Function;
 
 import static dev.cerez.titan.core.strategy.grid.model.SideGrid.*;
 
-public final class GridManager extends StrategyManager<GridManager.GridManagerConfig, PersistentNope, BinanceConnector> implements StatusProfiler {
+public final class GridManager extends StrategyManager<GridManager.GridManagerConfig, PersistentNope> implements StatusProfiler {
 
     @Nullable private OrderFuture lastOrderFilled = null;
     @NotNull private volatile Future<?> waitForUpdate = CompletableFuture.runAsync(() -> {});
@@ -57,7 +58,7 @@ public final class GridManager extends StrategyManager<GridManager.GridManagerCo
     private final ApplyAttributes applyAttributes;
     private boolean gridProfilerIsConfigured = false;
 
-    public GridManager(@NotNull StorageManager storageManager, @NotNull BinanceConnector connector) {
+    public GridManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector connector) {
         super(storageManager.getStorageProfiler(GridManagerConfig.class, PersistentNope.class), connector);
         this.symbol = getConfig().baseAsset + getConfig().quoteAsset;
         this.gridBuilder = new GridBuilder(getConfig());

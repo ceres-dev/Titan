@@ -3,6 +3,7 @@ package dev.cerez.titan.command.profilers;
 import dev.cerez.titan.command.Arguments;
 import dev.cerez.titan.command.BaseCommand;
 import dev.cerez.titan.command.ProfilerSetup;
+import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.managers.EnvironmentManager;
 import dev.cerez.titan.core.strategy.financing.timely.TimelyFinancingManager;
@@ -19,7 +20,7 @@ public class FundingOnTimeCommand extends BaseCommand implements ProfilerSetup {
 
     @Override
     public void execute(@NotNull Arguments args) {
-        BinanceConnector connector = this.getEnvironmentManager().getConnector();
+        ExchangeConnector connector = this.getEnvironmentManager().getConnector();
         StorageManager storageMemory = new StorageManagerMemory(Utils.getRootId());
 
         connector.wuCreateEventAccountUpdate((jsonNode -> {

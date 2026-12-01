@@ -1,6 +1,6 @@
 package dev.cerez.titan.utils.telemtry;
 
-import dev.cerez.titan.connector.BaseConnector;
+import dev.cerez.titan.connector.BaseExchangeConnector;
 import dev.cerez.titan.core.strategy.triangular.engine.SearchTriangularEngine;
 import dev.cerez.titan.utils.Configurable;
 import dev.cerez.titan.utils.Utils;
@@ -99,7 +99,7 @@ public class TelemetryCollector implements TelemetryConnector, Configurable<Tele
     private long currentDeltaDelayPingPongNanoTime = -1;
 
     @Override
-    public void addRequestConnector(BaseConnector.Method method, String request) {
+    public void addRequestConnector(BaseExchangeConnector.Method method, String request) {
         if (config.mode != Mode.FULL){
             return;
         }
@@ -159,7 +159,7 @@ public class TelemetryCollector implements TelemetryConnector, Configurable<Tele
         @Builder.Default private Mode mode = Mode.FULL;
     }
 
-    public record TelemetryRequestConnector(long date, BaseConnector.Method method, String request) {}
+    public record TelemetryRequestConnector(long date, BaseExchangeConnector.Method method, String request) {}
 
     public enum Mode{
         FULL,

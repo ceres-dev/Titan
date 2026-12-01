@@ -24,6 +24,14 @@
     <div class="box" id="logs" style="overflow: scroll; white-space: nowrap;">
         <div class="cliLoader"></div>
     </div>
+    <form action="" style="flex-direction: row" method="post" th:action="@{/api/commnad}" novalidate>
+        <label style="width: 100%">
+            <input style="width: 100%" type="text" autocomplete="off" required name="command" placeholder="Ingresar el comandos...">
+        </label>
+        <button type="submit">
+            Execute
+        </button>
+    </form>
 </section>
 <div class="rgbEffect"></div>
 <div class="linesEffect"></div>

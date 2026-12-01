@@ -1,6 +1,6 @@
 package dev.cerez.titan.core.strategy.financing.neutral;
 
-import dev.cerez.titan.connector.BaseConnector;
+import dev.cerez.titan.connector.BaseExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.model.BookTick;
 import lombok.Getter;
@@ -29,7 +29,7 @@ public class BlockerForSpread {
     private volatile BigDecimal currentSpreadEntry = BigDecimal.ZERO;
     @Getter
     private volatile BigDecimal currentSpreadExit = BigDecimal.ZERO;
-    private final LinkedList<BaseConnector.WebSocketSubscribe> responsesWebSocket = new LinkedList<>();
+    private final LinkedList<BaseExchangeConnector.WebSocketSubscribe> responsesWebSocket = new LinkedList<>();
 
     @Blocking
     public void waitEntrySpred(BigDecimal target) {
@@ -88,7 +88,7 @@ public class BlockerForSpread {
                 LockSupport.park(this);
             }
         } finally {
-            responsesWebSocket.forEach(BaseConnector.WebSocketSubscribe::revoke);
+            responsesWebSocket.forEach(BaseExchangeConnector.WebSocketSubscribe::revoke);
             connector.stop();
         }
     }

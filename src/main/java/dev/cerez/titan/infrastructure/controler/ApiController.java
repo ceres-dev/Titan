@@ -10,7 +10,6 @@ import dev.cerez.titan.log.Log;
 import dev.cerez.titan.utils.TemporalRefence;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -60,7 +59,7 @@ public class ApiController {
 
     @PostMapping("/command")
     public ResponseEntity<Void> executeCommand(@AuthenticationPrincipal TitanUserDetails user,
-                                                  @RequestParam(value = "command") String command
+                                               @NotNull @RequestBody String command
     ) {
         getPort(user).executeCommand(command);
         return ResponseEntity.ok().build();
@@ -68,9 +67,9 @@ public class ApiController {
 
     @PostMapping("/transfer")
     public ResponseEntity<Void> transfer(@AuthenticationPrincipal TitanUserDetails user,
-                                          @NotNull @RequestParam String asset,
-                                          @NotNull @RequestParam BigDecimal amount,
-                                          @NotNull @RequestParam String direction
+                                          @NotNull @RequestBody String asset,
+                                          @NotNull @RequestBody BigDecimal amount,
+                                          @NotNull @RequestBody String direction
     ){
         try {
             BinanceConnector.Transfer.valueOf(direction.toUpperCase());
@@ -92,10 +91,10 @@ public class ApiController {
 
     @PostMapping("/conversion")
     public ResponseEntity<Void> conversion(@AuthenticationPrincipal TitanUserDetails user,
-                                           @NotNull @RequestParam String fromAsset,
-                                           @NotNull @RequestParam String toAsset,
-                                           @Nullable @RequestParam BigDecimal amount,
-                                           @RequestParam boolean fromAmount
+                                           @NotNull @RequestBody String fromAsset,
+                                           @NotNull @RequestBody String toAsset,
+                                           @NotNull @RequestBody BigDecimal amount,
+                                           @RequestBody boolean fromAmount
     ){
         try {
             getPort(user).conversion(fromAsset, toAsset, amount, fromAmount);
