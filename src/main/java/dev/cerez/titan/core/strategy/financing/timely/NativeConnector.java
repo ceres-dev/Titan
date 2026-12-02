@@ -2,6 +2,7 @@ package dev.cerez.titan.core.strategy.financing.timely;
 
 import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
+import dev.cerez.titan.log.Log;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -39,6 +40,7 @@ public final class NativeConnector implements AutoCloseable {
 
     static {
         String path = System.getenv("LIB_NATIVE_PATH");
+        Log.info("Cargando: %s", path);
         if (path != null && !path.isBlank()) {
             System.load(path);
         } else {

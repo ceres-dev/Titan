@@ -1,11 +1,12 @@
 package dev.cerez.titan.command.exception;
 
-public class IllegalCommandArgumentException extends CommandUserException {
-    public IllegalCommandArgumentException(String reason) {
-      super(reason);
+public class IllegalCommandArgumentException extends CommandArgumentException {
+
+    public IllegalCommandArgumentException(int indexArgument, String reason) {
+      super(indexArgument, reason);
     }
 
-    public IllegalCommandArgumentException() {
-      super();
+    public IllegalCommandArgumentException(int indexArgument) {
+      super(indexArgument);
     }
 }

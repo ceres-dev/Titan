@@ -35,18 +35,22 @@ public class DiscordConnector implements Switch, Configurable<DiscordConnector.D
     public void start() {
         if (running) return;
         running = true;
-        jda = JDABuilder.createDefault(config.token).build();
-        jda.awaitReady();
-        executorService.execute(() -> {
-            while (running) {
-                LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(5));
-                if (statusProfiler == null) continue;
-                StatusProfiler.PresenceProfile presenceProfiler = statusProfiler.getPresenceProfile();
-                jda.getPresence().setStatus(presenceProfiler.onlineStatus());
-                jda.getPresence().setActivity(presenceProfiler.activity());
+        try {
+            jda = JDABuilder.createDefault(config.token).build();
+            jda.awaitReady();
+            executorService.execute(() -> {
+                while (running) {
+                    LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(5));
+                    if (statusProfiler == null) continue;
+                    StatusProfiler.PresenceProfile presenceProfiler = statusProfiler.getPresenceProfile();
+                    jda.getPresence().setStatus(presenceProfiler.onlineStatus());
+                    jda.getPresence().setActivity(presenceProfiler.activity());
 
-            }
-        });
+                }
+            });
+        }catch (Exception e) {
+            running = false;
+        }
     }
 
     @Override

@@ -47,7 +47,8 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
                 .build();
 
         TimelyFinancingManager.FundingManagerConfig fundingConfigDefault = TimelyFinancingManager.FundingManagerConfig.builder()
-                .sendTrade(true)
+                .sendTrade(false)
+                .useNative(true)
                 .fundingRateMax(new BigDecimal("1"))
                 .leverage(1)
                 .offsetOpenPositon(500)
@@ -64,11 +65,11 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
         GridManager gridManager = new GridManager(storageManager.saveConfig(gridConfigDefault), connector);
         gridManager.setBalanceMaxRiskManager(balanceMaxRiskManager);
         gridManager.setName("SPY");
-        gridManager.start();
+//        gridManager.start();
 
         TimelyFinancingManager fundingOnTimeManager = new TimelyFinancingManager(storageManager.saveConfig(fundingConfigDefault), connector);
         fundingOnTimeManager.setName("Funding");
-//        fundingOnTimeManager.start();
+        fundingOnTimeManager.start();
 
         discordConnector.setStatusProfiler(gridManager);
 

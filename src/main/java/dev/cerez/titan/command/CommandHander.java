@@ -1,18 +1,13 @@
 package dev.cerez.titan.command;
 
-import dev.cerez.titan.command.exception.CommandNameUndefineException;
-import dev.cerez.titan.command.exception.CommandNotFoundException;
-import dev.cerez.titan.command.exception.CommandSetupDispatchPostSetupException;
-import dev.cerez.titan.command.exception.CommandUserException;
+import dev.cerez.titan.command.exception.*;
 import dev.cerez.titan.log.Log;
 import dev.cerez.titan.utils.Switch;
 import dev.cerez.titan.utils.Utils;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -31,19 +26,41 @@ public class CommandHander implements Switch {
         this.executor = Executors.newScheduledThreadPool(4, Utils.getThreadFactory(this));
     }
 
-    public void dispatch(BaseCommand command, String @NotNull ... args) {
-        if (args.length == 0) {
-            Log.warning("No hay commandos");
-            return;
-        }
+    public void dispatch(ContextExecution context, BaseCommand command, @NotNull List<String> args) {
+
         try {
-            if (args.length > 1) {
-                command.execute(Arguments.buildArgs(command, Arrays.stream(Arrays.copyOfRange(args, 1, args.length)).toList()));
-            }else {
-                command.execute(Arguments.buildArgsEmpty());
+            command.execute(Arguments.buildArgs(command, args));
+        }catch (CommandException e){
+            StringBuilder msg = new StringBuilder("command=%s exception=%s".formatted(
+                    command.getClass().getSimpleName(),
+                    e.getClass().getSimpleName()
+            ));
+
+            if (e instanceof CommandUserException eu) {
+                msg.append(" reason=%s".formatted(eu.getReason()));
             }
-        }catch (CommandUserException e){
-            Log.error("Ops!! command=%s exception=%s reason=%s", command.getClass().getSimpleName(), e.getClass().getSimpleName(), e.getReason());
+
+            String commandRaw = args.isEmpty() ? context.cmdRawExecute() : "%s %s".formatted(context.cmdRawExecute(), String.join(" ", args));
+
+            if (e instanceof CommandArgumentException ea) {
+                int indexProblem = ea.getArgumentIndex();
+                if (indexProblem >= 0 && indexProblem < args.size()) {
+                    int start = context.cmdRawExecute().length();
+                    for (int i = 0; i < indexProblem; i++) start += args.get(i).length() + 1;
+
+                    start++;
+                    int end = start + args.get(indexProblem).length();
+                    String error = " ".repeat(start).concat("~".repeat(end - start));
+                    msg.append("\n > ").append(commandRaw).append("\n > ").append(error);
+                }
+            }
+
+            if (e instanceof CommandArgumentTooSmallException ea) {
+                String s = " ?".repeat(ea.getRequiredLeng() - ea.getCurrentLeng());
+                msg.append("\n > ").append(commandRaw.concat(s)).append("\n > ").append(" ".repeat(commandRaw.length() + 1).concat("~".repeat(s.length() - 1)));
+            }
+
+            Log.error(msg.toString());
         }catch (Exception e){
             Log.exception(e);
         }
@@ -68,16 +85,7 @@ public class CommandHander implements Switch {
             }
             System.out.println(sb);
             String raw = input.in("Select: ");
-            String commandName = aliases.get(raw);
-            try {
-                if (commandName == null) {
-                    dispatchFromRaw(indexCommands.get(Integer.parseInt(raw)));
-                }else {
-                    dispatchFromRaw(commandName);
-                }
-            } catch (Exception e) {
-                Log.exception(e);
-            }
+            dispatchFromRaw(raw);
             isPostSetup = true;
             while (running) {
                 try {
@@ -98,7 +106,7 @@ public class CommandHander implements Switch {
         String[] args = raw.split(";");
         for (String cmd : args) {
             List<String> arguments = parsingArguments(cmd);
-            BaseCommand baseCommand = commands.getOrDefault(arguments.getFirst(), commands.get(aliases.get(args[0])));
+            BaseCommand baseCommand = getCommand(arguments.getFirst());
             if (baseCommand == null) {
                 throw new CommandNotFoundException();
             }
@@ -107,7 +115,7 @@ public class CommandHander implements Switch {
                     throw new CommandSetupDispatchPostSetupException();
                 }
             }
-            dispatch(baseCommand, cmd.split(" "));
+            dispatch(new ContextExecution(arguments.getFirst()), baseCommand, arguments.subList(1, arguments.size()));
         }
     }
 
@@ -157,4 +165,10 @@ public class CommandHander implements Switch {
             aliases.put(c.getAlias(), c.getName());
         }
     }
+
+    public BaseCommand getCommand(@NotNull String name) {
+        return commands.getOrDefault(name, commands.get(aliases.get(name)));
+    }
+
+    public record ContextExecution(String cmdRawExecute){}
 }

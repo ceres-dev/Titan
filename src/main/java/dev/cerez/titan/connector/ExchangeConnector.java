@@ -200,6 +200,8 @@ public interface ExchangeConnector extends Switch, AutoCloseable, Telemetryable<
 
     @NotNull BaseExchangeConnector.ConnectorConfig getConfig();
 
+    @NotNull String getExchangeName();
+
     default void close(){
         stop();
     }

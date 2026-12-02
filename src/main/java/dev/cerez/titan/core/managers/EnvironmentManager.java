@@ -113,7 +113,11 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
     @Override
     protected void internalStart() {
         connector.start();
-        discordConnector.start();
+        try {
+            discordConnector.start();
+        }catch (Exception e){
+            Log.exception(e);
+        }
         commandHandler.start();
     }
 
@@ -317,7 +321,7 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
                     @Override
                     public void subscribe() {
                         if (!revocables.isEmpty()) {
-                            throw new IllegalStateException("Cannot subscribe more than once");
+                            throw new AlreadySubscribedException();
                         }
                         revocables.addAll(onSubscribe.apply(env));
                     }

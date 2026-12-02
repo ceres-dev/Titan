@@ -12,10 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public abstract class BaseStorageManager implements StorageManager {
 
     private static final String REGEX_PROFILER_NAME = "^[a-zA-Z0-9]+$";
+    private final NodeProfiler nodeProfiler = new NodeProfiler();
+
     private String fullProfilerName = "";
-    private final ConcurrentHashMap<String, StorageManager> childrenProfiler = new ConcurrentHashMap<>();
-    @Nullable
-    private StorageManager fatherProfiler = null;
 
     protected void concatBaseNameProfiler(@NotNull String fullProfilerName){
         this.fullProfilerName = fullProfilerName;
@@ -33,22 +32,28 @@ public abstract class BaseStorageManager implements StorageManager {
         }
         BaseStorageManager manager = copy();
         manager.concatBaseNameProfiler(getFullProfilerName(subProfilerName));
-        manager.fatherProfiler = this;
-        childrenProfiler.putIfAbsent(subProfilerName, manager);
+        manager.nodeProfiler.fatherProfiler = this;
+        nodeProfiler.childrenProfiler.putIfAbsent(subProfilerName, manager);
         return manager;
     }
 
     @Override
     public @NotNull StorageManager getFatherProfiler(){
-        if (fatherProfiler == null) throw new IsRootProfilerException();
-        return fatherProfiler;
+        if (nodeProfiler.fatherProfiler == null) throw new IsRootProfilerException();
+        return nodeProfiler.fatherProfiler;
     }
 
     @Override
     public @NotNull Set<StorageManager> getChildrenProfiler(){
-        return Set.copyOf(childrenProfiler.values());
+        return Set.copyOf(nodeProfiler.childrenProfiler.values());
     }
 
     @Contract(pure = true, value = "-> new")
     protected abstract BaseStorageManager copy();
+
+    private static class NodeProfiler{
+        private final ConcurrentHashMap<String, StorageManager> childrenProfiler = new ConcurrentHashMap<>();
+        @Nullable
+        private StorageManager fatherProfiler = null;
+    }
 }

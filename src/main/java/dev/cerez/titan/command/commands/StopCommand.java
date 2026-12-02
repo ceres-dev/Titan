@@ -14,7 +14,7 @@ import java.util.UUID;
 public class StopCommand extends BaseCommand {
 
     public StopCommand(EnvironmentManager environmentManager) {
-        super("stop", "sto", environmentManager);
+        super("stop", "stp", environmentManager);
     }
 
     @Override
@@ -28,11 +28,11 @@ public class StopCommand extends BaseCommand {
         }else managerManager = this.environmentManager.getManager(managerString);
 
         if (managerManager == null)
-            throw new ReferenceNotFoundException("No encontró el manager con la referencia: %s".formatted(managerString));
+            throw new ReferenceNotFoundException(0, "No encontró el manager con la referencia: %s".formatted(managerString));
 
         // No debería pasar, ya que el gestor de entorno no se registra a sí mismo
         if (managerManager == this.environmentManager)
-            throw new IllegalCommandArgumentException("No se puede detener el gestor de entorno");
+            throw new IllegalCommandArgumentException(0, "No se puede detener el gestor de entorno");
 
         managerManager.stop();
     }

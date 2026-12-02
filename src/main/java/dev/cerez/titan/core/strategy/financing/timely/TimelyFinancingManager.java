@@ -210,7 +210,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         for (FiltersFunding filters : FiltersFunding.values()) {
             result.addAll(filters.getTargets(fundingRateMap, symbols, this));
         }
-        return result;
+        return result.stream().findAny().map(Set::of).orElseGet(Set::of);
     }
 
     private void waitForFunding(@NotNull RangeTime remote,

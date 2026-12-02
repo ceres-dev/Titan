@@ -1,6 +1,6 @@
 package dev.cerez.titan.command;
 
-import dev.cerez.titan.command.exception.ArgumentTooSmallException;
+import dev.cerez.titan.command.exception.CommandArgumentTooSmallException;
 import dev.cerez.titan.command.exception.UndefinedFlagException;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -57,7 +57,7 @@ public class Arguments {
 
     public void minLength(int length) {
         if (length > args.size()) {
-            throw new ArgumentTooSmallException("Falta argumentos %d/%d".formatted(args.size(), length));
+            throw new CommandArgumentTooSmallException(args.size(), length, "Falta argumentos %d/%d".formatted(args.size(), length));
         }
     }
 
@@ -237,6 +237,7 @@ public class Arguments {
                     }
                 }
             }
+            finalArgs.removeIf(String::isBlank);
             return new Arguments(finalArgs, finalFlags);
         }else {
             return new Arguments(args);
@@ -251,7 +252,7 @@ public class Arguments {
 
     @Contract(value = " -> new")
     public static @NotNull Arguments buildArgsEmpty(){
-        return new Arguments("");
+        return new Arguments();
     }
 }
 

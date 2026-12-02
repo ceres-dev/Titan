@@ -13,7 +13,7 @@ import java.util.UUID;
 public class StartCommand extends BaseCommand {
 
     public StartCommand(EnvironmentManager environmentManager) {
-        super("start", "sta", environmentManager);
+        super("start", "str", environmentManager);
     }
 
     @Override
@@ -27,7 +27,7 @@ public class StartCommand extends BaseCommand {
         }else managerManager = this.environmentManager.getManager(managerString);
 
         if (managerManager == null)
-            throw new ReferenceNotFoundException("No encontró el manager con la referencia: %s".formatted(managerString));
+            throw new ReferenceNotFoundException(0, "No encontró el manager con la referencia: %s".formatted(managerString));
 
         managerManager.start();
     }

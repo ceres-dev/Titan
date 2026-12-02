@@ -477,6 +477,11 @@ public final class BinanceConnector extends BaseExchangeConnector {
     }
 
     @Override
+    public @NotNull String getExchangeName() {
+        return "Binance";
+    }
+
+    @Override
     public void wsSubscribeBookTickerLegacy(@NotNull Consumer<BookTickDouble> consumer, @NotNull Collection<String> symbols) {
         consumerBookTicker = consumer;
         splitStream(symbols, symbol -> {

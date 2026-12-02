@@ -47,6 +47,11 @@ public class ApiController {
         return ResponseEntity.ok(getPort(user).getLogs());
     }
 
+    @GetMapping("/info")
+    public ResponseEntity<Void> getInfo(@AuthenticationPrincipal TitanUserDetails user) {
+        throw new UnsupportedOperationException("Not supported yet.");
+    }
+
     @GetMapping("/positions")
     public ResponseEntity<List<Position>> getPositions(@AuthenticationPrincipal TitanUserDetails user) {
         return ResponseEntity.ok(getPort(user).getPositions());

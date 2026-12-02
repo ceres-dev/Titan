@@ -1,11 +1,11 @@
 package dev.cerez.titan.command.exception;
 
-public class ReferenceNotFoundException extends CommandUserException {
-    public ReferenceNotFoundException(String reason) {
-        super(reason);
+public class ReferenceNotFoundException extends CommandArgumentException {
+    public ReferenceNotFoundException(int indexArgument, String reason) {
+        super(indexArgument, reason);
     }
 
-    public ReferenceNotFoundException() {
-        super();
+    public ReferenceNotFoundException(int indexArgument) {
+        super(indexArgument);
     }
 }
