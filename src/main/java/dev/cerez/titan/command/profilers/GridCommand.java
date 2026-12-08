@@ -50,7 +50,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
                 .sendTrade(false)
                 .useNative(true)
                 .fundingRateMax(new BigDecimal("1"))
-                .leverage(1)
+                .leverage(5)
                 .offsetOpenPositon(500)
                 .offsetClosePositon(850)
                 .fundingRateMin(BigDecimal.valueOf(0.0018))
@@ -80,7 +80,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
 
             @EventHandler
             public void onClosePosition(ClosePositionEvent event) {
-                port.executeCommand("start %s;".formatted(gridManager.getId()));
+//                port.executeCommand("start %s;".formatted(gridManager.getId()));
             }
             @EventHandler
             public void onOpenPosition(OpenPositionEvent event) {
@@ -96,7 +96,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
             }
             @EventHandler
             public void onExitWindow(ExitWindowEvent event) {
-                port.executeCommand("start %s;".formatted(gridManager.getId()));
+//                port.executeCommand("start %s;".formatted(gridManager.getId()));
             }
         });
     }

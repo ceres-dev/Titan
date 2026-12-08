@@ -300,7 +300,7 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
                     Revocable.from(manager.executor.scheduleAtFixedRate(() -> manager.webSocketServer.sendMessage(manager.getPort().getPositions()), 15, 15, TimeUnit.SECONDS)),
                     manager.connector.wuCreateEventAccountUpdate((update) -> manager.webSocketServer.sendMessage(manager.getPort().getBalance()))
             )),
-            TELEMETRY(manager -> List.of(Revocable.from(manager.executor.scheduleAtFixedRate(() -> manager.webSocketServer.sendMessage(manager.getPort().getTelemetry()), 5, 5, TimeUnit.SECONDS)))),
+            TELEMETRY(manager -> List.of(Revocable.from(manager.executor.scheduleAtFixedRate(() -> manager.webSocketServer.sendMessage(manager.getPort().getTelemetry()), 1, 1, TimeUnit.SECONDS)))),
             STRATEGY(manager -> List.of(manager.getEventManager().registerListener(ChangeStatusEvent.class, (event) -> manager.webSocketServer.sendMessage(manager.getPort().getStrategy()), EventPriority.MONITOR))),
             LOGS(manager -> List.of(Log.CONSUMER_APPENDER.addConsumer((log) -> manager.webSocketServer.sendMessage(List.of(new LogRecord(Utils.cleanAnsi(log.getMessage()), log.getThreadName(), log.getLevel().toString(), log.getTimeStamp()))))));
 

@@ -9,7 +9,7 @@ public record Telemetry(
     public record Connector(int requestLastHour,
                             long useWeight,
                             long maxWeight,
-                            long sPing
+                            double sPing
     ){}
     public record System(
             long totalMemory,

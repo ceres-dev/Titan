@@ -61,9 +61,9 @@ public interface ExchangeConnector extends Switch, AutoCloseable, Telemetryable<
     @Contract(" -> new")
     @NotNull BaseExchangeConnector.RateLimit sGetRateLimit();
 
-    long sPing();
+    double sPing();
 
-    long wsPing();
+    double wsPing();
 
     @Contract("_, _ -> new")
     @NotNull BaseExchangeConnector.WebSocketSubscribe wsSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol);
@@ -111,7 +111,7 @@ public interface ExchangeConnector extends Switch, AutoCloseable, Telemetryable<
 
     @NotNull List<OrderFuture> fGetAllOrder(@NotNull String symbol);
 
-    long fPing();
+    double fPing();
 
     void fSetLeverage(@NotNull String symbol, int leverage);
 

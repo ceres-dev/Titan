@@ -606,17 +606,17 @@ public final class BinanceConnector extends BaseExchangeConnector {
     }
 
     @Override
-    public long sPing(){
+    public double sPing(){
         long start = System.nanoTime();
         sendPublicRequest(Method.GET, "/api/v3/ping");
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        return (System.nanoTime() - start) / 1_000_000d;
     }
 
     @Override
-    public long wsPing(){
+    public double wsPing(){
         long start = System.nanoTime();
         sendPublicWebSocketRequest(BASE_SPOT_WWS, "ping").join();
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        return (System.nanoTime() - start) / 1_000_000d;
     }
 
     @Contract("_, _ -> new")
@@ -859,10 +859,10 @@ public final class BinanceConnector extends BaseExchangeConnector {
     }
 
     @Override
-    public long fPing(){
+    public double fPing(){
         long start = System.nanoTime();
         sendPublicRequest(fGetHTTPS(), Method.GET, "/fapi/v1/ping");
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        return (System.nanoTime() - start) / 1_000_000d;
     }
 
     @Override

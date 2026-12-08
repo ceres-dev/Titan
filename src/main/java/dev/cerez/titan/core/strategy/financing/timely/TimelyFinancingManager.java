@@ -7,12 +7,12 @@ import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.exchange.ReduceOnlyRejectException;
 import dev.cerez.titan.connector.model.*;
+import dev.cerez.titan.core.BaseConfig;
+import dev.cerez.titan.core.PersistentNope;
 import dev.cerez.titan.core.StatusManager;
+import dev.cerez.titan.core.StrategyManager;
 import dev.cerez.titan.core.event.events.manager.funding.time.*;
 import dev.cerez.titan.log.Log;
-import dev.cerez.titan.core.BaseConfig;
-import dev.cerez.titan.core.StrategyManager;
-import dev.cerez.titan.core.PersistentNope;
 import dev.cerez.titan.storage.StorageManager;
 import dev.cerez.titan.utils.Utils;
 import lombok.*;
@@ -51,10 +51,11 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         initNative();
         subscribeLive.add(connector.wuCreateEventAccountUpdate((jsonNode -> {
             // En modo nativo el cierre lo hace C++; este handler queda como respaldo solo si la ronda NO es nativa
-            if (nativeRound) return;
             JsonNode node = jsonNode.get("a");
-            // TODO: Hacer una opción que sea express para ahorra un ms
             if (node.get("m").asText().equals("FUNDING_FEE")){
+                System.out.println("DEBUG: " + node);
+                if (nativeRound) return;
+
                 JsonNode nodeSymbol = node.get("S");
                 if (nodeSymbol != null){
                     SymbolTarget symbolTarget = symbolsPendingForClose.remove(nodeSymbol.asText());
@@ -395,7 +396,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
             SideOrder sideOpen = inverse ? sideOriginal.inverse() : sideOriginal;
             SideOrder sideClose = sideOpen.inverse();
             BigDecimal quantityQuoteMax = config.getMaxQuantityQuote();
-            // Misma cantidad que se le entrego a C++ para el cierre (calculada en prepare())
+            // Misma cantidad que se le entregó a C++ para el cierre (calculada en prepare())
             BigDecimal quantityBase = plannedQuantity != null ? plannedQuantity : computeQuantityBase(sideOpen);
             BigDecimal quantityQuote = (sideOpen.isBuy()
                     ? symbol.realMinNotionalQuote(currentBookTick.askPrice())
