@@ -41,7 +41,7 @@ function renderTelemetryConnector(telemetry) {
         const strong = document.createElement("strong");
         strong.textContent = "Ping: ";
         const span = document.createElement("span");
-        span.textContent = `${telemetry.sPing}ms`;
+        span.textContent = `${utils.trunc(telemetry.sPing, 2)}ms`;
         pingConnector.appendChild(strong)
         pingConnector.appendChild(span)
     }

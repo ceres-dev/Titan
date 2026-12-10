@@ -47,7 +47,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
                 .build();
 
         TimelyFinancingManager.FundingManagerConfig fundingConfigDefault = TimelyFinancingManager.FundingManagerConfig.builder()
-                .sendTrade(false)
+                .sendTrade(true)
                 .useNative(true)
                 .fundingRateMax(new BigDecimal("1"))
                 .leverage(5)
@@ -88,11 +88,11 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
             }
             @EventHandler
             public void onCollectBalance(CollectBalanceEvent event) {
-                port.executeCommand("stop %s;".formatted(gridManager.getId()));
+//                port.executeCommand("stop %s;".formatted(gridManager.getId()));
             }
             @EventHandler
             public void onAbort(AbortEvent event) {
-                port.executeCommand("start %s;".formatted(gridManager.getId()));
+//                port.executeCommand("start %s;".formatted(gridManager.getId()));
             }
             @EventHandler
             public void onExitWindow(ExitWindowEvent event) {

@@ -80,7 +80,6 @@ public final class GridManager extends StrategyManager<GridManager.GridManagerCo
     public void internalStart() {
         connector.fGetAllSymbols();
         connector.fSetLeverage(symbol, getConfig().leverage);
-
         Log.info("Balance disponible %.4f %s", fGetBalanceAvailable().get(getConfig().quoteAsset), getConfig().quoteAsset);
         subscribeLive.add(connector.wuSubscribeEventOrderTradeUpdate(orderUpdate -> {
             if (!orderUpdate.symbol().equals(symbol)) {
@@ -103,6 +102,7 @@ public final class GridManager extends StrategyManager<GridManager.GridManagerCo
             updateGrid();
         }));
 
+        connector.fCancelOrderAll(symbol);
         updateGrid();
 //        priceAlarm.start();
         executor.execute(() -> {

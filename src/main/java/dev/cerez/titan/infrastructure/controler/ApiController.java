@@ -1,6 +1,8 @@
 package dev.cerez.titan.infrastructure.controler;
 
 import dev.cerez.titan.TitanApplication;
+import dev.cerez.titan.command.exception.CommandException;
+import dev.cerez.titan.command.exception.CommandUserException;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.ApiException;
 import dev.cerez.titan.core.managers.EnvironmentManager;
@@ -64,9 +66,18 @@ public class ApiController {
 
     @PostMapping("/command")
     public ResponseEntity<Void> executeCommand(@AuthenticationPrincipal TitanUserDetails user,
-                                               @NotNull @RequestBody String command
+                                               @NotNull @RequestParam String command
     ) {
-        getPort(user).executeCommand(command);
+        try {
+            getPort(user).executeCommand(command);
+            Log.info("User:%s execute=%s", user.getUsername(), command);
+        } catch (CommandException e){
+            if (e instanceof CommandUserException eu) {
+                Log.warning("exception=%s exec=\"%s\" resason=%s", e.getClass().getSimpleName(), command, eu.getReason());
+            }else {
+                Log.warning("exception=%s exec=\"%s\"", e.getClass().getSimpleName(), command);
+            }
+        }
         return ResponseEntity.ok().build();
     }
 

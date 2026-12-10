@@ -27,7 +27,6 @@ public class CommandHander implements Switch {
     }
 
     public void dispatch(ContextExecution context, BaseCommand command, @NotNull List<String> args) {
-
         try {
             command.execute(Arguments.buildArgs(command, args));
         }catch (CommandException e){

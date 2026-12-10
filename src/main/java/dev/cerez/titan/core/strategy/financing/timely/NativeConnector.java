@@ -222,7 +222,7 @@ public final class NativeConnector implements AutoCloseable {
 
     // ------------------------------------------------------------------ reflexión
 
-    private static Method findMethod(Class<?> start, String name, Class<?>... types) throws NoSuchMethodException {
+    private static @NotNull Method findMethod(Class<?> start, String name, Class<?>... types) throws NoSuchMethodException {
         for (Class<?> c = start; c != null; c = c.getSuperclass()) {
             try {
                 Method m = c.getDeclaredMethod(name, types);

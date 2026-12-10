@@ -320,9 +320,6 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
 
                     @Override
                     public void subscribe() {
-                        if (!revocables.isEmpty()) {
-                            throw new AlreadySubscribedException();
-                        }
                         revocables.addAll(onSubscribe.apply(env));
                     }
                 });

@@ -15,13 +15,16 @@ formConversion.addEventListener("submit", async (event) => {
             errorConversion.textContent = "La cantidad debe ser mayor que 0"
             return;
         }
-        const formData = new URLSearchParams(new FormData(formConversion));
+        const csrfToken  = document.querySelector('meta[name="_csrf"]').content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content || 'X-CSRF-T'
+        const formData = Object.fromEntries(new FormData(formConversion));
         const response = await fetch("/api/conversion", {
             method: "POST",
             headers: {
-                "Content-Type": "application/x-www-form-urlencoded"
+                "Content-Type": "application/json",
+                [csrfHeader]: csrfToken
             },
-            body: formData,
+            body: JSON.stringify(formData),
             credentials: "same-origin"
         });
     } catch (error) {

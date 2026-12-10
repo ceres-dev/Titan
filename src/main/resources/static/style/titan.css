@@ -182,17 +182,28 @@ button {
     width: min-content;
     cursor: pointer;
 }
-.windowHeader > button{
-    border: none;
-    padding: 0;
+button:disabled{
+    color: #4e4f5d;
+    border-color: #4e4f5d;;
 }
 button:hover {
     filter: brightness(1.5);
     background-color: var(--main-color);
     color: #000000;
 }
+button:hover:disabled{
+    filter: brightness(1);
+    cursor: not-allowed;
+    background-color: #000;
+    color: #4e4f5d;
+}
 button:active {
     filter: brightness(0.7);
+}
+
+.windowHeader > button{
+    border: none;
+    padding: 0;
 }
 label{
     align-items: center;

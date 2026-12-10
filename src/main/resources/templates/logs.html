@@ -24,11 +24,11 @@
     <div class="box" id="logs" style="overflow: scroll; white-space: nowrap;">
         <div class="cliLoader"></div>
     </div>
-    <form action="" style="flex-direction: row" method="post" th:action="@{/api/commnad}" novalidate>
+    <form style="flex-direction: row" method="post" novalidate id="formCommand">
         <label style="width: 100%">
-            <input style="width: 100%" type="text" autocomplete="off" required name="command" placeholder="Ingresar el comandos...">
+            <input style="width: 100%" type="text" autocomplete="off" required name="command" placeholder="Ingresar comandos...">
         </label>
-        <button type="submit">
+        <button type="submit" id="sumitCommand">
             Execute
         </button>
     </form>
@@ -40,6 +40,7 @@
 <script src="/script/requestLogs.js"></script>
 <script src="/script/websocket.js"></script>
 <script src="/script/breadcrumb.js"></script>
+<script src="/script/command.js"></script>
 </body>
 <!-- Bastian = Seriedad -->
 </html>
