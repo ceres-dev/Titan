@@ -1,4 +1,4 @@
-package dev.cerez.titan.infrastructure.model;
+package dev.cerez.titan.infrastructure.model.out;
 
 import dev.cerez.titan.core.StatusManager;
 

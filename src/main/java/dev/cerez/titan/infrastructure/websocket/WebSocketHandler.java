@@ -3,7 +3,7 @@ package dev.cerez.titan.infrastructure.websocket;
 import com.google.gson.Gson;
 import dev.cerez.titan.TitanApplication;
 import dev.cerez.titan.core.managers.EnvironmentManager;
-import dev.cerez.titan.infrastructure.model.WebSocketContainer;
+import dev.cerez.titan.infrastructure.model.out.WebSocketContainer;
 import dev.cerez.titan.infrastructure.user.custom.TitanUserDetails;
 import dev.cerez.titan.log.Log;
 import dev.cerez.titan.utils.Revocable;

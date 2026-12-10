@@ -6,16 +6,16 @@ formCommand.addEventListener("submit", async (event) => {
 
     sumitCommand.disabled = true;
     try {
-        const command = formCommand.elements.command.value;
+        const formData = Object.fromEntries(new FormData(formCommand));
         const csrfToken  = document.querySelector('meta[name="_csrf"]').content;
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content || 'X-CSRF-T'
-        const response = await fetch(
-            `/api/command?command=${encodeURIComponent(command)}`,
-            {
+        const response = await fetch(`/api/command`,{
                 method: "POST",
                 headers: {
+                    "Content-Type": "application/json",
                     [csrfHeader]: csrfToken
                 },
+                body: JSON.stringify(formData),
                 credentials: "same-origin"
             }
         );

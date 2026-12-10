@@ -22,7 +22,11 @@ import dev.cerez.titan.core.event.events.manager.ChangeStatusEvent;
 import dev.cerez.titan.core.exception.AlreadySubscribedException;
 import dev.cerez.titan.core.exception.AlreadyUnsubscribedException;
 import dev.cerez.titan.discord.DiscordConnector;
-import dev.cerez.titan.infrastructure.model.*;
+import dev.cerez.titan.infrastructure.model.in.Command;
+import dev.cerez.titan.infrastructure.model.in.Conversion;
+import dev.cerez.titan.infrastructure.model.in.Subscribe;
+import dev.cerez.titan.infrastructure.model.in.Transfer;
+import dev.cerez.titan.infrastructure.model.out.*;
 import dev.cerez.titan.log.Log;
 import dev.cerez.titan.storage.StorageManager;
 import dev.cerez.titan.storage.storages.StorageManagerJsonLocal;
@@ -159,8 +163,8 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
 
     public class EnvironmentPort {
 
-        public void executeCommand(String cmd){
-            EnvironmentManager.this.commandHandler.dispatchFromRaw(cmd);
+        public void executeCommand(Command command){
+            EnvironmentManager.this.commandHandler.dispatchFromRaw(command.command());
         }
 
         public void addManager(@NotNull Manager<?, ?> @NotNull... manager) {
@@ -257,27 +261,29 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
             );
         }
 
-        public void transferBalance(String asset, BigDecimal amount, BinanceConnector.Transfer transfer) {
-            connector.wTransfer(null, transfer, asset, amount);
+        public void transfer(@NotNull Transfer transfer) {
+            connector.wTransfer(null, transfer.direction(), transfer.asset(), transfer.amount());
             executor.schedule(() -> webSocketServer.sendMessage(getPort().getBalance()), 2, TimeUnit.SECONDS);
         }
 
-        public void conversion(@NotNull String fromAsset, @NotNull String toAsset, BigDecimal amount, boolean fromAmount){
-            connector.cConvert(fromAsset, toAsset, amount, fromAmount);
+        public void conversion(@NotNull Conversion conversion) {
+            connector.cConvert(conversion.fromAsset(), conversion.toAsset(), conversion.amount(), conversion.fromAmount());
         }
 
-        public void subscribe(@NotNull Subscribe subscribe) {
-            if (subscribesLive.contains(subscribe)) {
+        public void subscribe(@NotNull Subscribe subscribes) {
+            Subscribes sub = subscribes.subscribe();
+            if (subscribesLive.contains(sub)) {
                 throw new AlreadySubscribedException();
             }
-            subscribesLive.add(subscribe);
-            subscribe.getSubscribable(EnvironmentManager.this).subscribe();
+            subscribesLive.add(sub);
+            sub.getSubscribable(EnvironmentManager.this).subscribe();
         }
 
-        public void unsubscribe(@NotNull Subscribe subscribe) {
-            if (subscribesLive.contains(subscribe)) {
-                subscribe.getSubscribable(EnvironmentManager.this).revoke();
-                subscribesLive.remove(subscribe);
+        public void unsubscribe(@NotNull Subscribe subscribes) {
+            Subscribes sub = subscribes.subscribe();
+            if (subscribesLive.contains(sub)) {
+                sub.getSubscribable(EnvironmentManager.this).revoke();
+                subscribesLive.remove(sub);
             }else {
                 throw new AlreadyUnsubscribedException();
             }
@@ -288,10 +294,10 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
             subscribesLive.clear();
         }
 
-        private final Set<Subscribe> subscribesLive = new HashSet<>();
+        private final Set<Subscribes> subscribesLive = new HashSet<>();
 
         @RequiredArgsConstructor
-        public enum Subscribe {
+        public enum Subscribes {
             BALANCE(manager -> List.of(
                     Revocable.from(manager.executor.scheduleAtFixedRate(() -> manager.webSocketServer.sendMessage(manager.getPort().getBalance()), 1, 1, TimeUnit.MINUTES)),
                     manager.connector.wuCreateEventAccountUpdate((update) -> manager.webSocketServer.sendMessage(manager.getPort().getBalance()))

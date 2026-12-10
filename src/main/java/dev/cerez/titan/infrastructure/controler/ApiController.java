@@ -6,7 +6,11 @@ import dev.cerez.titan.command.exception.CommandUserException;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.ApiException;
 import dev.cerez.titan.core.managers.EnvironmentManager;
-import dev.cerez.titan.infrastructure.model.*;
+import dev.cerez.titan.infrastructure.model.in.Command;
+import dev.cerez.titan.infrastructure.model.in.Conversion;
+import dev.cerez.titan.infrastructure.model.in.Subscribe;
+import dev.cerez.titan.infrastructure.model.in.Transfer;
+import dev.cerez.titan.infrastructure.model.out.*;
 import dev.cerez.titan.infrastructure.user.custom.TitanUserDetails;
 import dev.cerez.titan.log.Log;
 import dev.cerez.titan.utils.TemporalRefence;
@@ -16,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -66,16 +69,16 @@ public class ApiController {
 
     @PostMapping("/command")
     public ResponseEntity<Void> executeCommand(@AuthenticationPrincipal TitanUserDetails user,
-                                               @NotNull @RequestParam String command
+                                               @NotNull @RequestBody Command command
     ) {
         try {
             getPort(user).executeCommand(command);
-            Log.info("User:%s execute=%s", user.getUsername(), command);
+            Log.info("User:%s execute=%s", user.getUsername(), command.command());
         } catch (CommandException e){
             if (e instanceof CommandUserException eu) {
-                Log.warning("exception=%s exec=\"%s\" resason=%s", e.getClass().getSimpleName(), command, eu.getReason());
+                Log.warning("exception=%s exec=\"%s\" resason=%s", e.getClass().getSimpleName(), command.command(), eu.getReason());
             }else {
-                Log.warning("exception=%s exec=\"%s\"", e.getClass().getSimpleName(), command);
+                Log.warning("exception=%s exec=\"%s\"", e.getClass().getSimpleName(), command.command());
             }
         }
         return ResponseEntity.ok().build();
@@ -83,17 +86,10 @@ public class ApiController {
 
     @PostMapping("/transfer")
     public ResponseEntity<Void> transfer(@AuthenticationPrincipal TitanUserDetails user,
-                                          @NotNull @RequestBody String asset,
-                                          @NotNull @RequestBody BigDecimal amount,
-                                          @NotNull @RequestBody String direction
+                                          @NotNull @RequestBody Transfer transfer
     ){
         try {
-            BinanceConnector.Transfer.valueOf(direction.toUpperCase());
-        }catch (IllegalArgumentException e){
-            return ResponseEntity.badRequest().build();
-        }
-        try {
-            getPort(user).transferBalance(asset, amount, BinanceConnector.Transfer.valueOf(direction.toUpperCase()));
+            getPort(user).transfer(transfer);
         }catch (ApiException e){
             Log.exception(e);
             return ResponseEntity.badRequest().build();
@@ -101,19 +97,16 @@ public class ApiController {
             Log.exception(e);
             return ResponseEntity.internalServerError().build();
         }
-        Log.info("User:%s Transfer %s @ %.4f %s", user.getUsername(), asset, amount, direction.toUpperCase());
+        Log.info("User:%s Transfer %s @ %.4f %s", user.getUsername(), transfer.asset(), transfer.amount(), transfer.direction());
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/conversion")
     public ResponseEntity<Void> conversion(@AuthenticationPrincipal TitanUserDetails user,
-                                           @NotNull @RequestBody String fromAsset,
-                                           @NotNull @RequestBody String toAsset,
-                                           @NotNull @RequestBody BigDecimal amount,
-                                           @RequestBody boolean fromAmount
+                                           @NotNull @RequestBody Conversion conversion
     ){
         try {
-            getPort(user).conversion(fromAsset, toAsset, amount, fromAmount);
+            getPort(user).conversion(conversion);
         }catch (ApiException e){
             Log.exception(e);
             return ResponseEntity.badRequest().build();
@@ -121,33 +114,23 @@ public class ApiController {
             Log.exception(e);
             return ResponseEntity.internalServerError().build();
         }
-        Log.info("User:%s Conversion %s -> %s @ %.4f", user.getUsername(), fromAsset, toAsset, amount);
+        Log.info("User:%s Conversion %s -> %s @ %.4f", user.getUsername(), conversion.fromAsset(), conversion.toAsset(), conversion.amount());
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/subscribe")
     public ResponseEntity<Void> subscribe(@AuthenticationPrincipal TitanUserDetails user,
-                                          @NotNull @RequestParam String subscribe
+                                          @NotNull @RequestBody Subscribe subscribe
     ){
-        try {
-            EnvironmentManager.EnvironmentPort.Subscribe.valueOf(subscribe);
-        }catch (IllegalArgumentException e){
-            return ResponseEntity.badRequest().build();
-        }
-        getPort(user).subscribe(EnvironmentManager.EnvironmentPort.Subscribe.valueOf(subscribe));
+        getPort(user).subscribe(subscribe);
         return  ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/subscribe")
     public ResponseEntity<Void> unsubscribe(@AuthenticationPrincipal TitanUserDetails user,
-                                          @NotNull @RequestBody String subscribe
+                                          @NotNull @RequestBody Subscribe subscribe
     ){
-        try {
-            EnvironmentManager.EnvironmentPort.Subscribe.valueOf(subscribe);
-        }catch (IllegalArgumentException e){
-            return ResponseEntity.badRequest().build();
-        }
-        getPort(user).unsubscribe(EnvironmentManager.EnvironmentPort.Subscribe.valueOf(subscribe));
+        getPort(user).unsubscribe(subscribe);
         return  ResponseEntity.ok().build();
     }
 

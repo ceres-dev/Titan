@@ -80,7 +80,6 @@
                             <option value="FUTURE_TO_SPOT">Futuros -> Spot</option>
                         </select>
                     </label>
-                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                     <button id="sumitTransfer">Transferir</button>
                     <div id="errorTransfer"></div>
                 </form>
@@ -148,10 +147,10 @@
             <form th:action="@{/auth/changePassword}" method="post" novalidate>
                 <div style="display: flex; flex-direction: row; align-items: center; gap: var(--gap); flex-wrap: wrap;">
                     <label>
-                        <input class="inputPassword" type="text" name="oldPassword" autocomplete="off" placeholder="contraseña vieja">
+                        <input class="inputPassword" type="password" name="oldPassword" placeholder="contraseña vieja">
                     </label>
                     <label>
-                        <input class="inputPassword" type="text" name="newPassword" autocomplete="off" placeholder="contraseña nueva">
+                        <input class="inputPassword" type="password" name="newPassword" placeholder="contraseña nueva">
                     </label>
                 </div>
                 <button type="submit">Cambiar</button>

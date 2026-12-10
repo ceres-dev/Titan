@@ -33,7 +33,6 @@
                     <option value="FUTURE_TO_SPOT">Futuros -> Spot</option>
                 </select>
             </label>
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button id="sumitTransfer">Transferir</button>
             <div id="errorTransfer"></div>
         </form>
@@ -80,7 +79,6 @@
             <label>
                 <input class="input" type="number" name="amount" placeholder="Cantidad" autocomplete="off" required>
             </label>
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <button id="sumitConversion">Convertir</button>
         </form>
         <section class="box" style="grid-column: 1/4">

@@ -1,4 +1,4 @@
-package dev.cerez.titan.infrastructure.model;
+package dev.cerez.titan.infrastructure.model.out;
 
 import org.jetbrains.annotations.NotNull;
 

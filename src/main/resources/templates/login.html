@@ -24,10 +24,10 @@ Fin.
     <section class="box windowContent" id="loginWindow">
         <form method="post" th:action="@{/auth/login}" novalidate>
             <label>
-                <input class="loginInput" type="text" name="username" placeholder="username" autocomplete="off" required>
+                <input class="loginInput" type="text" name="username" placeholder="username" required>
             </label>
             <label>
-                <input class="loginInput" type="password" name="password" placeholder="password" autocomplete="off" required>
+                <input class="loginInput" type="password" name="password" placeholder="password" required>
             </label>
             <button type="submit">Login</button>
             <div th:if="${param.error}" class="error">Invalid Credentials</div>

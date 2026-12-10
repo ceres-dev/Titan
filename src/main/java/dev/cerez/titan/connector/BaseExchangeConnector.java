@@ -280,6 +280,7 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
     protected String buildQueryString(@NotNull Map<String, Object> params) {
         StringJoiner sj = new StringJoiner("&");
         for (Map.Entry<String, Object> entry : params.entrySet()) {
+            if (entry.getValue() == null) continue;
             sj.add(
                     URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8)
                             + "="

@@ -34,7 +34,7 @@ public class TitanUserDetailsService implements UserDetailsService {
     public void changePassword(
             UUID userId,
             String currentPassword,
-            String newPassword) {
+            String newPassword) throws BadCredentialsException {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() ->

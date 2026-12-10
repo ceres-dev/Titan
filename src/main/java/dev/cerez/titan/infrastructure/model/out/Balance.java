@@ -1,4 +1,4 @@
-package dev.cerez.titan.infrastructure.model;
+package dev.cerez.titan.infrastructure.model.out;
 
 import java.math.BigDecimal;
 import java.util.Map;

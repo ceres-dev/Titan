@@ -81,11 +81,19 @@ async function startWebSocket(){
     });*/
 }
 async function subscribe(subscription) {
-    const params = new URLSearchParams({
-        subscribe: subscription
-    });
-    await utils.apiFetch(`/api/subscribe?${params}`, {
+    const csrfToken  = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content || 'X-CSRF-T'
+    const params = {
+        subscribe: subscription,
+    };
+    await utils.apiFetch(`/api/subscribe`, {
         method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            [csrfHeader]: csrfToken
+        },
+        credentials: "same-origin",
+        body: JSON.stringify(params)
     });
 }
 startWebSocket();

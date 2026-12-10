@@ -13,6 +13,7 @@ import dev.cerez.titan.core.strategy.financing.timely.TimelyFinancingManager;
 import dev.cerez.titan.core.strategy.grid.GridManager;
 import dev.cerez.titan.core.strategy.grid.model.SideGrid;
 import dev.cerez.titan.discord.DiscordConnector;
+import dev.cerez.titan.infrastructure.model.in.Command;
 import dev.cerez.titan.storage.StorageManager;
 import lombok.ToString;
 import org.jetbrains.annotations.NotNull;
@@ -84,7 +85,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
             }
             @EventHandler
             public void onOpenPosition(OpenPositionEvent event) {
-                port.executeCommand("ed \"Posición abierta ya sabes owo\";");
+                port.executeCommand(new Command("ed \"Posición abierta ya sabes owo\";"));
             }
             @EventHandler
             public void onCollectBalance(CollectBalanceEvent event) {

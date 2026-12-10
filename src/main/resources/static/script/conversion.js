@@ -15,9 +15,10 @@ formConversion.addEventListener("submit", async (event) => {
             errorConversion.textContent = "La cantidad debe ser mayor que 0"
             return;
         }
+
+        const formData = Object.fromEntries(new FormData(formConversion));
         const csrfToken  = document.querySelector('meta[name="_csrf"]').content;
         const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content || 'X-CSRF-T'
-        const formData = Object.fromEntries(new FormData(formConversion));
         const response = await fetch("/api/conversion", {
             method: "POST",
             headers: {
