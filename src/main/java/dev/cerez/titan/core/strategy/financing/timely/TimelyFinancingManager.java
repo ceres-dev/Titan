@@ -1,9 +1,7 @@
-
 package dev.cerez.titan.core.strategy.financing.timely;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.cerez.titan.connector.BaseExchangeConnector;
-import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.exchange.ReduceOnlyRejectException;
 import dev.cerez.titan.connector.model.*;
@@ -42,7 +40,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
     /** true mientras C++ es quien cierra en la ronda actual (el handler Java se desactiva). */
     private volatile boolean nativeRound;
 
-    public TimelyFinancingManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector connector) {
+    public TimelyFinancingManager(@NotNull StorageManager storageManager, @NotNull BinanceConnector connector) {
         super(storageManager.getStorageProfiler(FundingManagerConfig.class, PersistentNope.class), connector);
     }
 
@@ -51,11 +49,10 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         initNative();
         subscribeLive.add(connector.wuCreateEventAccountUpdate((jsonNode -> {
             // En modo nativo el cierre lo hace C++; este handler queda como respaldo solo si la ronda NO es nativa
+            if (nativeRound) return;
             JsonNode node = jsonNode.get("a");
+            // TODO: Hacer una opción que sea express para ahorra un ms
             if (node.get("m").asText().equals("FUNDING_FEE")){
-                System.out.println("DEBUG: " + node);
-                if (nativeRound) return;
-
                 JsonNode nodeSymbol = node.get("S");
                 if (nodeSymbol != null){
                     SymbolTarget symbolTarget = symbolsPendingForClose.remove(nodeSymbol.asText());
@@ -93,7 +90,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         var config = getConfig();
         if (!config.isUseNative()) return;
         try {
-            NativeConnector nc = new NativeConnector(connector,
+            NativeConnector nc = new NativeConnector(connector, NativeConnector.DEFAULT_WS_API_URL,
                     config.getNativeCpu(), config.isNativeRealtime());
             nc.setLogSink(msg -> Log.info("[native] %s", msg));
             nc.setListener(this::onNativeCloseResult);
@@ -211,7 +208,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         for (FiltersFunding filters : FiltersFunding.values()) {
             result.addAll(filters.getTargets(fundingRateMap, symbols, this));
         }
-        return result.stream().findAny().map(Set::of).orElseGet(Set::of);
+        return result;
     }
 
     private void waitForFunding(@NotNull RangeTime remote,
@@ -355,10 +352,17 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         }
 
         private BigDecimal computeQuantityBase(SideOrder sideOpen) {
-            return (sideOpen.isBuy()
+            BigDecimal raw = (sideOpen.isBuy()
                     ? symbol.realMinNotionalBase(currentBookTick.askPrice())
                     : symbol.realMinNotionalBase(currentBookTick.bidPrice())
             ).multiply(new BigDecimal("1.1"));
+            // El x1.1 rompe el multiplo del stepSize (55 -> 60.5): se redondea igual que fSendOrderToMkt,
+            // asi apertura y cierre nativo usan la MISMA cantidad valida para Binance.
+            BigDecimal rounded = symbol.roundBaseQuantity(raw);
+            if (rounded.signum() <= 0) {
+                throw new IllegalStateException("Cantidad redondeada invalida para " + target.symbol() + ": " + raw);
+            }
+            return rounded;
         }
 
         NativeConnector.ClosePlan closePlan() {
@@ -376,7 +380,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
                         target.symbol());
                 order = null;
                 try {
-                    ((BaseExchangeConnector) manager.connector).checkWebSockets();
+                    ((BinanceConnector) manager.connector).checkWebSockets();
                 } finally {
                     closePositionCheck();
                 }
@@ -396,7 +400,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
             SideOrder sideOpen = inverse ? sideOriginal.inverse() : sideOriginal;
             SideOrder sideClose = sideOpen.inverse();
             BigDecimal quantityQuoteMax = config.getMaxQuantityQuote();
-            // Misma cantidad que se le entregó a C++ para el cierre (calculada en prepare())
+            // Misma cantidad que se le entrego a C++ para el cierre (calculada en prepare())
             BigDecimal quantityBase = plannedQuantity != null ? plannedQuantity : computeQuantityBase(sideOpen);
             BigDecimal quantityQuote = (sideOpen.isBuy()
                     ? symbol.realMinNotionalQuote(currentBookTick.askPrice())
@@ -452,7 +456,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
                                 }catch (Exception e) {
                                     Log.exception(e);
                                 }finally {
-                                    ((BaseExchangeConnector) manager.connector).checkWebSockets();
+                                    ((BinanceConnector) manager.connector).checkWebSockets();
                                 }
                             }));
             }catch (Exception e){
@@ -563,4 +567,3 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
     }
 
 }
- 

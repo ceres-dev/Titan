@@ -32,7 +32,7 @@ public class FundingOnTimeCommand extends BaseCommand implements ProfilerSetup {
         TimelyFinancingManager.FundingManagerConfig config = TimelyFinancingManager.FundingManagerConfig.builder()
                 .sendTrade(true)
                 .build();
-        TimelyFinancingManager fundingManger = new TimelyFinancingManager(storageMemory.saveIfNotExits(config), connector);
-        fundingManger.start();
+//        TimelyFinancingManager fundingManger = new TimelyFinancingManager(storageMemory.saveIfNotExits(config), connector);
+//        fundingManger.start();
     }
 }

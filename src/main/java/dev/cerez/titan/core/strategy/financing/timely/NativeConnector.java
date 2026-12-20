@@ -1,15 +1,12 @@
 package dev.cerez.titan.core.strategy.financing.timely;
 
-import dev.cerez.titan.connector.ExchangeConnector;
-import dev.cerez.titan.connector.connectors.BinanceConnector;
-import dev.cerez.titan.log.Log;
-import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -30,17 +27,16 @@ import java.util.function.Consumer;
  *
  * <p>Esta clase NO depende de tipos concretos del proyecto (solo reflexión sobre el connector),
  * así que no hay ciclos de compilación.
- *
- * @author Claude
  */
 public final class NativeConnector implements AutoCloseable {
+
+    public static final String DEFAULT_WS_API_URL = "wss://ws-fapi.binance.com/ws-fapi/v1";
 
     /** 13 dígitos; C++ lo sobrescribe en sitio con el timestamp real al disparar. */
     private static final String TS_PLACEHOLDER = "0000000000000";
 
     static {
         String path = System.getenv("LIB_NATIVE_PATH");
-        Log.info("Cargando: %s", path);
         if (path != null && !path.isBlank()) {
             System.load(path);
         } else {
@@ -63,11 +59,10 @@ public final class NativeConnector implements AutoCloseable {
 
     // ------------------------------------------------------------------ estado
 
-    private final ExchangeConnector connector;
+    private final Object connector;
     private final Method buildQueryString;
     private final Method hmacSha256;
     private final Method uGetWWS;
-    private final Method fGetWWS;
     private final String apiKey;
 
     private volatile Listener listener = r -> {};
@@ -75,22 +70,21 @@ public final class NativeConnector implements AutoCloseable {
     private volatile boolean closed;
 
     /**
-     * @param connector instancia de BinanceConnector (se usa solo por reflexión)
-     * @param cpu       core al que anclar el hilo IO (-1 = sin anclar). Recomendado: un core aislado (isolcpus)
-     * @param realtime  intenta SCHED_FIFO (requiere privilegios; si no, se ignora)
+     * @param connector  instancia de BinanceConnector (se usa solo por reflexión)
+     * @param wsApiUrl   normalmente {@link #DEFAULT_WS_API_URL} (testnet: wss://testnet.binancefuture.com/ws-fapi/v1)
+     * @param cpu        core al que anclar el hilo IO (-1 = sin anclar). Recomendado: un core aislado (isolcpus)
+     * @param realtime   intenta SCHED_FIFO (requiere privilegios; si no, se ignora)
      */
-    public NativeConnector(@NotNull ExchangeConnector connector, int cpu, boolean realtime) {
+    public NativeConnector(Object connector, String wsApiUrl, int cpu, boolean realtime) {
         this.connector = connector;
         try {
             this.buildQueryString = findMethod(connector.getClass(), "buildQueryString", Map.class);
             this.hmacSha256 = findMethod(connector.getClass(), "hmacSha256", String.class, String.class);
             this.uGetWWS = findMethod(connector.getClass(), "uGetWWS");
-            this.fGetWWS = findMethod(connector.getClass(), "fGetWWS");
+
             Object config = readField(connector, "config");
             this.apiKey = (String) invokeNoArgs(config, "getKey");
             String secret = (String) invokeNoArgs(config, "getSecret");
-
-            String wsApiUrl = (String) fGetWWS.invoke(connector);
             if (apiKey == null || apiKey.isBlank() || secret == null || secret.isBlank()) {
                 throw new IllegalStateException("API Key/Secret no configurados");
             }
@@ -104,12 +98,10 @@ public final class NativeConnector implements AutoCloseable {
         }
     }
 
-    @Contract(mutates = "this")
     public void setListener(Listener listener) {
         this.listener = listener == null ? r -> {} : listener;
     }
 
-    @Contract(mutates = "this")
     public void setLogSink(Consumer<String> sink) {
         this.logSink = sink == null ? msg -> {} : sink;
     }
@@ -271,4 +263,3 @@ public final class NativeConnector implements AutoCloseable {
 
     private native void shutdown();
 }
- 

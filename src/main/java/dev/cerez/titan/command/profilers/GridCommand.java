@@ -4,6 +4,7 @@ import dev.cerez.titan.command.Arguments;
 import dev.cerez.titan.command.BaseCommand;
 import dev.cerez.titan.command.ProfilerSetup;
 import dev.cerez.titan.connector.ExchangeConnector;
+import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.core.event.EventHandler;
 import dev.cerez.titan.core.event.Listener;
 import dev.cerez.titan.core.event.events.manager.funding.time.*;
@@ -52,6 +53,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
                 .useNative(true)
                 .fundingRateMax(new BigDecimal("1"))
                 .leverage(5)
+                .nativeCpu(1)
                 .offsetOpenPositon(500)
                 .offsetClosePositon(850)
                 .fundingRateMin(BigDecimal.valueOf(0.0018))
@@ -68,7 +70,7 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
         gridManager.setName("SPY");
 //        gridManager.start();
 
-        TimelyFinancingManager fundingOnTimeManager = new TimelyFinancingManager(storageManager.saveConfig(fundingConfigDefault), connector);
+        TimelyFinancingManager fundingOnTimeManager = new TimelyFinancingManager(storageManager.saveConfig(fundingConfigDefault), (BinanceConnector) connector);
         fundingOnTimeManager.setName("Funding");
         fundingOnTimeManager.start();
 
