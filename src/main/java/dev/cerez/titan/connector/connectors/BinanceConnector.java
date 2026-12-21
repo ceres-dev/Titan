@@ -1011,7 +1011,7 @@ public final class BinanceConnector extends BaseExchangeConnector {
             result0.put(symbol,
                     new FundingConfig(node.get("adjustedFundingRateFloor").asDouble(),
                             node.get("adjustedFundingRateCap").asDouble(),
-                            node.get("fundingIntervalHours").asInt()
+                            (byte) node.get("fundingIntervalHours").asInt()
                     )
             );
         }

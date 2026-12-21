@@ -119,30 +119,23 @@ public class CommandHander implements Switch {
     }
 
     private static @NotNull List<String> parsingArguments(@NotNull String cmd) {
-        List<String> argumentRaw = new LinkedList<>();
-        for (String arg : List.of(cmd.split(" "))) {
-            if (arg.startsWith("\"")) argumentRaw.add("\"");
-            String[] split = arg.split("\"");
-            for (int i = 0; i < split.length; i++) {
-                argumentRaw.add(split[0]);
-                if (i > 0 && i < split.length-1) argumentRaw.add("\"");
-            }
-            if (arg.endsWith("\"")) argumentRaw.add("\"");
-        }
-
+        List<String> argumentRaw = new ArrayList<>(List.of(cmd.split(" ")));
         argumentRaw.removeIf(String::isBlank);
 
         List<String> arguments = new LinkedList<>();
         AtomicBoolean isInQuotationMarks = new AtomicBoolean(false);
-        LinkedList<String> argumentInQuotaMarks = new LinkedList<>();
+        LinkedList<String> argumentInQuotaMarksBuffer = new LinkedList<>();
         for (String arg : argumentRaw) {
-            if (arg.contains("\"")) {
-                isInQuotationMarks.set(!isInQuotationMarks.get());
+            StringBuilder argBuilder = new StringBuilder();
+            for (char c : arg.toCharArray()) {
+                if (c == '\"') isInQuotationMarks.set(!isInQuotationMarks.get());
+                else argBuilder.append(c);
             }
-            argumentInQuotaMarks.add(arg);
+            argumentInQuotaMarksBuffer.add(argBuilder.toString());
+
             if (!isInQuotationMarks.get()) {
-                arguments.add(String.join(" ", argumentInQuotaMarks));
-                argumentInQuotaMarks.clear();
+                arguments.add(String.join(" ", argumentInQuotaMarksBuffer));
+                argumentInQuotaMarksBuffer.clear();
             }
         }
 

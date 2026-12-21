@@ -54,9 +54,9 @@ public class GridCommand extends BaseCommand implements ProfilerSetup {
                 .fundingRateMax(new BigDecimal("1"))
                 .leverage(5)
                 .nativeCpu(1)
-                .offsetOpenPositon(500)
+                .minAvailableSymbols(0)
+                .offsetOpenPositon(1_000)
                 .offsetClosePositon(850)
-                .fundingRateMin(BigDecimal.valueOf(0.0018))
                 .maxLimitSymbolsCandidate(2)
                 .build();
 

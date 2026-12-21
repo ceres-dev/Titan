@@ -310,7 +310,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         @Builder.Default private long offsetClosePositon = 800;
         @Builder.Default private int leverage = 1;
         @Builder.Default private int minAvailableSymbols = 3;
-        @Builder.Default private long minVolumenQute = 50_000; // UUSDT
+        @Builder.Default private long minVolumenQute = 5_000; // UUSDT
         @Builder.Default private int maxLimitSymbolsCandidate = 5;
         /** true = el CIERRE lo hace C++ (aperturas y comprobaciones siguen en Java). */
         @Builder.Default private boolean useNative = false;
@@ -338,7 +338,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         private volatile SideOrder plannedSideClose;
 
         public void prepare(){
-            manager.connector.fSetLeverage(target.symbol(), 2);
+            manager.connector.fSetLeverage(target.symbol(), manager.getConfig().getLeverage());
             subscribeBookTick = manager.connector.wfSubscribeBookTicker(bookTick -> this.currentBookTick = bookTick, target.symbol());
             this.currentBookTick = manager.connector.fGetBookTick(target.symbol());
             SideOrder sideOpen = sideOpen();
@@ -351,7 +351,7 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
             return inverse ? sideOriginal.inverse() : sideOriginal;
         }
 
-        private BigDecimal computeQuantityBase(SideOrder sideOpen) {
+        private @NotNull BigDecimal computeQuantityBase(@NotNull SideOrder sideOpen) {
             BigDecimal raw = (sideOpen.isBuy()
                     ? symbol.realMinNotionalBase(currentBookTick.askPrice())
                     : symbol.realMinNotionalBase(currentBookTick.bidPrice())
@@ -508,25 +508,26 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
                 List<String> symbolsFiltered = funding.values().stream()
                         .filter(f -> f.nextFundingRateAbs().compareTo(config.getFundingRateMin()) > 0)
                         .filter(f -> {
-                            DecimalFormat df = new DecimalFormat("###,###,##0.00");
+//                            DecimalFormat df = new DecimalFormat("###,###,##0.00");
                             Volume v = connector.fGetVolumen(f.symbol(), TimeUnitMarket.ONE_HOUR);
-                            Log.info("symbol=%s volumen=%s funding=%.7f",
-                                    f.symbol(),
-                                    df.format(v.quoteVolumen()),
-                                    f.nextFundingRate()
-                            );
+//                            Log.info("symbol=%s volumen=%s funding=%.7f",
+//                                    f.symbol(),
+//                                    df.format(v.quoteVolumen()),
+//                                    f.nextFundingRate()
+//                            );
                             volume.put(f.symbol(), v);
                             return v.quoteVolumen().compareTo(new BigDecimal(config.getMinVolumenQute())) > 0;
                         })
+                        .filter(f -> f.config().interval() != 1)
                         .filter(f -> {
                             BookTickMultyLayer book = connector.fGetBookTick(f.symbol(), 4);
-                            DecimalFormat df = new DecimalFormat("###,###,##0.00");
-                            Log.info("symbol=%s volumen=%s bid=%s ask=%s",
-                                    f.symbol(),
-                                    df.format(volume.get(f.symbol()).quoteVolumen()),
-                                    df.format(book.totalAmountQuoteBid()),
-                                    df.format(book.totalAmountQuoteAsk())
-                            );
+//                            DecimalFormat df = new DecimalFormat("###,###,##0.00");
+//                            Log.info("symbol=%s bid=%s ask=%s",
+//                                    f.symbol(),
+////                                    df.format(volume.get(f.symbol()).quoteVolumen()),
+//                                    df.format(book.totalAmountQuoteBid()),
+//                                    df.format(book.totalAmountQuoteAsk())
+//                            );
                             if (f.nextFundingRate().signum() > 0){
                                 return book.totalAmountQuoteBid().compareTo(new BigDecimal(300)) > 0;
                             }else {

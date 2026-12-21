@@ -1,10 +1,7 @@
 package dev.cerez.titan.core.managers;
 
 import dev.cerez.titan.command.CommandHander;
-import dev.cerez.titan.command.commands.EchoDiscord;
-import dev.cerez.titan.command.commands.ExitCommand;
-import dev.cerez.titan.command.commands.StartCommand;
-import dev.cerez.titan.command.commands.StopCommand;
+import dev.cerez.titan.command.commands.*;
 import dev.cerez.titan.command.profilers.FundingOnTimeCommand;
 import dev.cerez.titan.command.profilers.GridCommand;
 import dev.cerez.titan.command.profilers.TriangularCommand;
@@ -81,7 +78,8 @@ public final class EnvironmentManager extends StrategyManager<ConfigNope, Persis
                 new TriangularCommand(this),
                 new GridCommand(this),
                 new FundingOnTimeCommand(this),
-                new EchoDiscord(this)
+                new EchoDiscord(this),
+                new TestPingCommand(this)
         );
 //        connector.fGetFundingRate().values().stream().filter(f -> f.config().interval() == 4).forEach(f -> System.out.println(f.symbol()));
 //        try {
