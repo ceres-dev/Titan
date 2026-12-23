@@ -1,4 +1,4 @@
-package dev.cerez.titan.core.strategy.financing.neutral;
+package dev.cerez.titan.core.strategy.financing.neutral.internal;
 
 import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.model.ConvertConfig;
@@ -16,7 +16,7 @@ import java.util.function.BiFunction;
 public class TestFunding {
 
     @SuppressWarnings("resource")
-    public Result run(FundingNeutralManager.FundingManagerConfiguration config) {
+    public Result run(FundingNeutralInternalManager.FundingManagerConfiguration config) {
         BinanceConnector connector = new BinanceConnector();
         connector.getConfig().setLogsRequest(config.isLogsEndPoints());
         connector.start();

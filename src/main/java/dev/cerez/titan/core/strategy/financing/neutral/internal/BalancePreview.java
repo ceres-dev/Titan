@@ -1,4 +1,4 @@
-package dev.cerez.titan.core.strategy.financing.neutral;
+package dev.cerez.titan.core.strategy.financing.neutral.internal;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

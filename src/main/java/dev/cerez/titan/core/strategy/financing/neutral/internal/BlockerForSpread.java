@@ -1,4 +1,4 @@
-package dev.cerez.titan.core.strategy.financing.neutral;
+package dev.cerez.titan.core.strategy.financing.neutral.internal;
 
 import dev.cerez.titan.connector.BaseExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;

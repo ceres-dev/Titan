@@ -8,11 +8,9 @@ import dev.cerez.titan.connector.exception.ApiException;
 import dev.cerez.titan.connector.exception.DefaultApiException;
 import dev.cerez.titan.connector.model.BookTickDouble;
 import dev.cerez.titan.connector.model.Symbol;
-import dev.cerez.titan.core.BaseConfig;
 import dev.cerez.titan.utils.*;
 import dev.cerez.titan.utils.telemtry.TelemetryConnector;
 import lombok.*;
-import lombok.experimental.SuperBuilder;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,6 +58,7 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
     protected volatile long deltaClienteToServer = 0;
     @Getter
     protected volatile boolean running = false;
+    protected final LinkedList<Revocable> loopers = new LinkedList<>();
 
     @Setter
     protected Consumer<BookTickDouble> consumerBookTicker;
@@ -79,6 +78,7 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
         running = true;
         long currentTime = System.currentTimeMillis();
         Log.info("<cian>Iniciando Conector: %s", this.getClass().getSimpleName());
+        runLoopers();
         CompletableFuture.runAsync(this::internalStart, executor).join();
         Log.info("<green>Conector Iniciado: %s %.2fs", this.getClass().getSimpleName(), (System.currentTimeMillis() - currentTime) / 1000d);
     }
@@ -89,24 +89,19 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
         running = true;
         long currentTime = System.currentTimeMillis();
         Log.info("<cian>Deteniendo Conector: %s", this.getClass().getSimpleName());
-        CompletableFuture.runAsync(this::internalStop, executor).join();
-        Log.info("<green>Conector Detenido: %s %.2fs", this.getClass().getSimpleName(), (System.currentTimeMillis() - currentTime) / 1000d);
-    }
-
-    protected void internalStart(){
-        initWebSocket(sGetWWS());
-        syncTimeServer();
-        runLoopers();
-    }
-
-    protected void internalStop(){
         for (Map.Entry<String, WebSocketContainer> entry : webSockets.entrySet()) {
             WebSocket webSocket = entry.getValue().getWebSocket();
             if (webSocket != null) webSocket.sendClose(0, "The program has ended.");
         }
         webSockets.clear();
         stopLoopers();
+        CompletableFuture.runAsync(this::internalStop, executor).join();
+        Log.info("<green>Conector Detenido: %s %.2fs", this.getClass().getSimpleName(), (System.currentTimeMillis() - currentTime) / 1000d);
     }
+
+    protected abstract void internalStart();
+
+    protected abstract void internalStop();
 
     public void checkWebSockets() {
         List<String> wwsForOpen = new LinkedList<>();
@@ -123,20 +118,17 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
 
     public void syncTimeServer(){
         deltaClienteToServer = getTimeSever() - System.currentTimeMillis();
+        Log.info("Sync Clock %dms", deltaClienteToServer);
     }
 
     public void runLoopers(){
-        running = true;
-        executor.execute(() -> {
-            while (running) {
-                LockSupport.parkNanos(TimeUnit.MINUTES.toNanos(30));
-                invalidateCache();
-            }
-        });
+        loopers.add(Revocable.from(executor.scheduleAtFixedRate(this::invalidateCache, 30, 30, TimeUnit.MINUTES)));
+        loopers.add(Revocable.from(executor.scheduleAtFixedRate(this::syncTimeServer, 0, 2, TimeUnit.HOURS)));
     }
 
     public void stopLoopers(){
-        this.running = false;
+        loopers.stream().forEach(Revocable::revoke);
+        loopers.clear();
     }
     private String lastRequestWebSocker = null;
 
@@ -189,7 +181,7 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
     }
 
     public void sendWebSocket(String content) {
-        sendWebSocket(sGetWWS(), content);
+        sendWebSocket(sGetWWSStream(), content);
     }
 
     @SuppressWarnings("DataFlowIssue")
@@ -415,6 +407,8 @@ public abstract class BaseExchangeConnector implements ExchangeConnector {
     protected abstract void handleStreamRaw(@NotNull String wwsURL, @NotNull JsonNode node);
 
     public abstract @NotNull String sGetHTTPS();
+
+    public abstract @NotNull String sGetWWSStream();
 
     public abstract @NotNull String sGetWWS();
 

@@ -49,9 +49,9 @@ public final class TimelyFinancingManager extends StrategyManager<TimelyFinancin
         initNative();
         subscribeLive.add(connector.wuCreateEventAccountUpdate((jsonNode -> {
             // En modo nativo el cierre lo hace C++; este handler queda como respaldo solo si la ronda NO es nativa
+            ((BaseExchangeConnector) connector).syncTimeServer();
             if (nativeRound) return;
             JsonNode node = jsonNode.get("a");
-            // TODO: Hacer una opción que sea express para ahorra un ms
             if (node.get("m").asText().equals("FUNDING_FEE")){
                 JsonNode nodeSymbol = node.get("S");
                 if (nodeSymbol != null){

@@ -1,7 +1,6 @@
 package dev.cerez.titan.connector;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dev.cerez.titan.connector.connectors.BinanceConnector;
 import dev.cerez.titan.connector.exception.exchange.*;
 import dev.cerez.titan.connector.model.*;
 import dev.cerez.titan.connector.model.order.OrderFuture;
@@ -74,7 +73,7 @@ public interface ExchangeConnector extends Switch, AutoCloseable, Telemetryable<
 
     String fGetWWS();
 
-    @NotNull String fGetWWStream();
+    @NotNull String fGetWWSStream();
 
     @NotNull Map<String, BigDecimal> fGetBalanceAvailable();
 

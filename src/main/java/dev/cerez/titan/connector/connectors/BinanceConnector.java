@@ -81,12 +81,11 @@ public final class BinanceConnector extends BaseExchangeConnector {
 
     @Override
     protected void internalStart(){
-        initWebSocket(config.isTestNet() ? BASE_SPOT_WWS_TESTNET : BASE_SPOT_WWS);
-        initWebSocket(this.fGetWWStream());
+        if (!config.isTestNet()) fStartUserData();
+        initWebSocket(this.fGetWWSStream());
+        initWebSocket(this.sGetWWSStream());
         initWebSocket(this.fGetWWS());
         initWebSocket(this.sGetWWS());
-        super.internalStart();
-        if (!config.isTestNet()) fStartUserData();
         initWebSocket(this.uGetWWS());
     }
 
@@ -95,7 +94,6 @@ public final class BinanceConnector extends BaseExchangeConnector {
         if (listenKey != null) {
             fCloseUserData();
         }
-        super.internalStop();
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -323,8 +321,13 @@ public final class BinanceConnector extends BaseExchangeConnector {
     }
 
     @Override
-    public @NotNull String sGetWWS() {
+    public @NotNull String sGetWWSStream() {
         return config.isTestNet() ? BASE_SPOT_WWS_STREAM_TESTNET : BASE_SPOT_WWS_STREAM;
+    }
+
+    @Override
+    public @NotNull String sGetWWS() {
+        return config.isTestNet() ? BASE_SPOT_WWS_TESTNET : BASE_SPOT_WWS;
     }
 
     @SuppressWarnings("DuplicatedCode")
@@ -623,7 +626,7 @@ public final class BinanceConnector extends BaseExchangeConnector {
     @Override
     public @NotNull BaseExchangeConnector.WebSocketSubscribe wsSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol){
         String stream = symbol.toLowerCase(Locale.US) + "@bookTicker";
-        return subscribeStream(sGetWWS(), (payload) -> {
+        return subscribeStream(sGetWWSStream(), (payload) -> {
             String[] split = payload.toString().split("\"");
             consumer.accept(new BookTick(symbol.toLowerCase(Locale.US), new BigDecimal(split[9]), new BigDecimal(split[13]), new BigDecimal(split[17]), new BigDecimal(split[21])));
         }, stream);
@@ -632,14 +635,14 @@ public final class BinanceConnector extends BaseExchangeConnector {
     @Override
     public void wsUnsubscribeBookTicker(@NotNull UUID id) {
         String stream = streams.get(id);
-        if (removeConsumerStreams(createKey(sGetWWS(), stream), id))
-            sendWebSocket(sGetWWS(), """
+        if (removeConsumerStreams(createKey(sGetWWSStream(), stream), id))
+            sendWebSocket(sGetWWSStream(), """
                     {"method": "UNSUBSCRIBE","params": ["%s"],"id": "%s"}
                     """.formatted(stream, UUID.randomUUID().toString().replace("-", "")));
     }
 
     @Override
-    public @NotNull String fGetWWStream(){
+    public @NotNull String fGetWWSStream(){
         return BASE_FUTURE_WWS_STREAM;
     }
 
@@ -1102,7 +1105,7 @@ public final class BinanceConnector extends BaseExchangeConnector {
     @Override
     public @NotNull BaseExchangeConnector.WebSocketSubscribe wfSubscribeBookTicker(@NotNull Consumer<BookTick> consumer, @NotNull String symbol) {
         String stream = symbol.toLowerCase(Locale.US) + "@bookTicker";
-        return subscribeStream(fGetWWStream(), (payload -> {
+        return subscribeStream(fGetWWSStream(), (payload -> {
             String[] split = payload.toString().split("\"");
             consumer.accept(new BookTick(symbol.toLowerCase(Locale.US), new BigDecimal(split[17]), new BigDecimal(split[21]), new BigDecimal(split[25]), new BigDecimal(split[29])));
         }), stream);
@@ -1112,7 +1115,7 @@ public final class BinanceConnector extends BaseExchangeConnector {
     @Override
     public @NotNull BaseExchangeConnector.WebSocketSubscribe wfSubscribeCandle(@NotNull Consumer<Candle> consumer, @NotNull String symbol, @NotNull TimeUnitMarket timeUnitMarket) {
         String stream = symbol.toLowerCase(Locale.US) + "@kline_" + timeUnitMarket.getShortName();
-        return subscribeStream(fGetWWStream(), (payload -> {
+        return subscribeStream(fGetWWSStream(), (payload -> {
             JsonNode data = payload.get("k");
             consumer.accept(
                     new Candle(

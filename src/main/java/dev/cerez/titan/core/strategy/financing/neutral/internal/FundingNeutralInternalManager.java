@@ -1,4 +1,4 @@
-package dev.cerez.titan.core.strategy.financing.neutral;
+package dev.cerez.titan.core.strategy.financing.neutral.internal;
 
 import dev.cerez.titan.connector.ExchangeConnector;
 import dev.cerez.titan.connector.connectors.BinanceConnector;
@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-public final class FundingNeutralManager extends StrategyManager<FundingNeutralManager.FundingManagerConfiguration, FundingNeutralManager.FundingManagerPersistan> implements StatusProfiler {
+public final class FundingNeutralInternalManager extends StrategyManager<FundingNeutralInternalManager.FundingManagerConfiguration, FundingNeutralInternalManager.FundingManagerPersistan> implements StatusProfiler {
 
     private final InputUser inputUser = new InputUser();
     private final String baseAsset;
@@ -36,7 +36,7 @@ public final class FundingNeutralManager extends StrategyManager<FundingNeutralM
     private final UUID uuid;
     @Getter private final String symbol;
 
-    public FundingNeutralManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector connector) {
+    public FundingNeutralInternalManager(@NotNull StorageManager storageManager, @NotNull ExchangeConnector connector) {
         super(storageManager.getStorageProfiler(FundingManagerConfiguration.class, FundingManagerPersistan.class), connector);
         FundingManagerPersistan persistan = getPersistence();
         this.baseAsset = getConfig().getBaseAsset();
@@ -250,7 +250,7 @@ public final class FundingNeutralManager extends StrategyManager<FundingNeutralM
         private final UUID uuid;
 
         @Contract(pure = true)
-        public FundingManagerPersistan(@NotNull FundingNeutralManager manager) {
+        public FundingManagerPersistan(@NotNull FundingNeutralInternalManager manager) {
             this.status = manager.getStatus();
             this.isActive = manager.running;
             this.uuid = manager.uuid;
